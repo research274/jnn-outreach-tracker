@@ -52,10 +52,3 @@ jobs:
           [ -n "${{ inputs.date }}" ] && ARGS="$ARGS --date ${{ inputs.date }}"
           [ "${{ steps.slot.outputs.send }}" = "true" ] && ARGS="$ARGS --send"
           python -m tracker check $ARGS
-      # The outbox holds names and messages, so it is kept as a private run artifact,
-      # never committed or published.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: outbox-${{ steps.slot.outputs.slot }}-${{ github.run_id }}
-          path: outbox/
-          retention-days: 30
