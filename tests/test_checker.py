@@ -10,6 +10,7 @@ from tracker.store import CsvStore
 
 ROOT = Path(__file__).resolve().parent.parent
 CFG = json.loads((ROOT / "config.json").read_text())
+CFG["pilot_departments"] = []
 DAY = date(2026, 12, 17)
 
 
