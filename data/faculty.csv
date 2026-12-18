@@ -1,0 +1,11 @@
+code,name,dept,email,phone,linkedin,hod_email
+FAC001,Dr. A. Kumar,CSE,fac001@example.org,919800000001,https://www.linkedin.com/in/sample-a,hod.cse@example.org
+FAC004,Ms. R. Priya,ECE,fac004@example.org,919800000004,https://www.linkedin.com/in/sample-b,hod.ece@example.org
+FAC011,Mr. S. Vignesh,MECH,fac011@example.org,919800000011,https://www.linkedin.com/in/sample-c,hod.mech@example.org
+FAC017,Dr. M. Lakshmi,MBA,fac017@example.org,919800000017,https://www.linkedin.com/in/sample-d,hod.mba@example.org
+FAC023,Mr. K. Arun,CSE,fac023@example.org,919800000023,https://www.linkedin.com/in/sample-e,hod.cse@example.org
+FAC031,Ms. T. Divya,IT,fac031@example.org,919800000031,https://www.linkedin.com/in/sample-f,hod.it@example.org
+FAC042,Dr. P. Ramesh,EEE,fac042@example.org,919800000042,https://www.linkedin.com/in/sample-g,hod.eee@example.org
+FAC058,Mrs. G. Anitha,S&H,fac058@example.org,919800000058,https://www.linkedin.com/in/sample-h,hod.sh@example.org
+FAC066,Mr. J. Prakash,CIVIL,fac066@example.org,919800000066,https://www.linkedin.com/in/sample-i,hod.civil@example.org
+FAC090,Dr. N. Saranya,AI&DS,fac090@example.org,919800000090,https://www.linkedin.com/in/sample-j,hod.aids@example.org

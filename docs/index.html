@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Faculty Outreach Tracker | J.N.N Institutions</title>
+<style>
+:root{--navy:#1F3A5F;--line:#d6dde6;--ok:#DFF2E1;--wait:#FFF1D6;--bad:#F9E0E0;--ex:#E8EEF5}
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:0;color:#1d2733;background:#f6f8fb}
+header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:18px;margin:0}main{max-width:1100px;margin:0 auto;padding:18px}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi b{display:block;font-size:26px;color:var(--navy)}.kpi span{font-size:13px;color:#5a6878}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{background:#eef2f7;font-weight:600}td.num,th.num{text-align:right}
+.tag{padding:2px 8px;border-radius:10px;font-size:12px;white-space:nowrap}
+.complete{background:var(--ok)}.pending_check{background:var(--wait)}.partial,.nothing_done{background:var(--bad)}.exempt{background:var(--ex)}
+.bar{height:8px;background:#e5eaf0;border-radius:4px;overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:#3c7a52}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}select,input,button{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+button{background:var(--navy);color:#fff;border:none;cursor:pointer}#login{max-width:360px;margin:60px auto}
+.muted{color:#5a6878;font-size:13px}
+</style>
+</head>
+<body>
+<header><h1>Faculty Outreach Tracker</h1><span id="stamp" class="muted" style="color:#cfd9e6"></span></header>
+<main>
+  <div id="login" class="card">
+    <p><b>Enter the dashboard passcode</b></p>
+    <p class="muted">Given by the PR desk to HoDs, Principals and the Vice Chairman.</p>
+    <form id="lf"><input id="key" type="password" autocomplete="current-password" style="width:100%;margin-bottom:8px"><button>Open</button></form>
+    <p id="err" class="muted" style="color:#a33"></p>
+  </div>
+  <div id="app" hidden>
+    <div class="card kpis" id="kpis"></div>
+    <div class="card"><h3 style="margin-top:0">By department</h3><table id="depts"></table></div>
+    <div class="card"><h3 style="margin-top:0">Faculty</h3>
+      <div class="controls">
+        <select id="fdept"><option value="">All departments</option></select>
+        <select id="fres"><option value="">All results</option><option value="complete">Complete</option>
+          <option value="pending_check">Pending check</option><option value="partial">Partly done</option>
+          <option value="nothing_done">Nothing done</option><option value="exempt">Exempt</option></select>
+        <input id="fq" placeholder="Search name or code">
+      </div>
+      <table id="fac"></table>
+    </div>
+  </div>
+</main>
+<script>
+const API = "https://script.google.com/macros/s/REPLACE_WITH_DEPLOYMENT_ID/exec";
+const LABEL = {complete:"Complete",pending_check:"Pending check",partial:"Partly done",nothing_done:"Nothing done",exempt:"Exempt"};
+const TASK = {linkedin:"LinkedIn",wa_share:"WA share",wa_status:"WA Status"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let DATA = null;
+
+async function load(key) {
+  const demo = new URLSearchParams(location.search).has("demo");
+  const res = await fetch(demo ? "sample-data.json" : `${API}?action=dashboard&key=${encodeURIComponent(key)}`);
+  const d = await res.json();
+  if (d.error) throw new Error(d.error);
+  DATA = d; render();
+  $("login").hidden = true; $("app").hidden = false;
+}
+
+function render() {
+  const rows = DATA.rows;
+  $("stamp").textContent = `${DATA.date} · ${DATA.slot} check${DATA.demo ? " · sample data" : ""}`;
+  const counted = rows.filter(r => r.result !== "exempt");
+  const done = counted.filter(r => r.result === "complete").length;
+  const pct = counted.length ? Math.round(100 * done / counted.length) : 0;
+  const n = k => rows.filter(r => r.result === k).length;
+  $("kpis").innerHTML = [[pct + "%","Completion"],[done,"Complete"],[n("partial")+n("pending_check"),"Partly done / to verify"],
+    [n("nothing_done"),"Nothing done"],[rows.reduce((a,r)=>a+(+r.clicks||0),0),"Share-link clicks"]]
+    .map(([v,l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
+  const depts = {};
+  rows.forEach(r => { const d = depts[r.dept] ??= {f:0,c:0,p:0,z:0,e:0}; d.f++;
+    if (r.result==="complete") d.c++; else if (r.result==="nothing_done") d.z++; else if (r.result==="exempt") d.e++; else d.p++; });
+  $("depts").innerHTML = `<tr><th>Department</th><th class="num">Faculty</th><th class="num">Complete</th><th class="num">Partly</th><th class="num">Nothing</th><th class="num">Exempt</th><th>Completion</th></tr>` +
+    Object.entries(depts).sort().map(([k,d]) => { const c=d.f-d.e, p=c?Math.round(100*d.c/c):null;
+      return `<tr><td>${esc(k)}</td><td class="num">${d.f}</td><td class="num">${d.c}</td><td class="num">${d.p}</td><td class="num">${d.z}</td><td class="num">${d.e}</td>
+      <td>${p===null?"–":`<div style="display:flex;gap:8px;align-items:center"><div class="bar"><i style="width:${p}%"></i></div>${p}%</div>`}</td></tr>`; }).join("");
+  const sel = $("fdept"); if (sel.options.length === 1) Object.keys(depts).sort().forEach(d => sel.add(new Option(d, d)));
+  renderFaculty();
+}
+
+function renderFaculty() {
+  const d = $("fdept").value, r = $("fres").value, q = $("fq").value.toLowerCase();
+  const rows = DATA.rows.filter(x => (!d || x.dept===d) && (!r || x.result===r) && (!q || (x.name+x.code).toLowerCase().includes(q)));
+  $("fac").innerHTML = `<tr><th>Code</th><th>Name</th><th>Dept</th><th>Result</th><th>Pending</th><th class="num">Clicks</th></tr>` +
+    rows.map(x => `<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td>${esc(x.dept)}</td>
+      <td><span class="tag ${esc(x.result)}">${LABEL[x.result]||esc(x.result)}</span></td>
+      <td>${esc((x.missing||"").split(" ").filter(Boolean).map(t=>TASK[t]||t).join(", "))}</td><td class="num">${x.clicks}</td></tr>`).join("");
+}
+
+["fdept","fres","fq"].forEach(id => $(id).addEventListener("input", renderFaculty));
+$("lf").addEventListener("submit", e => { e.preventDefault(); $("err").textContent = "";
+  load($("key").value).catch(err => $("err").textContent = err.message); });
+if (new URLSearchParams(location.search).has("demo")) load("");
+</script>
+</body>
+</html>

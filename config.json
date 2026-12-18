@@ -1,0 +1,25 @@
+{
+  "institution": "J.N.N Group of Institutions",
+  "timezone_offset_minutes": 330,
+  "link_base": "https://go.jnn.edu.in/r/",
+  "proof_form_url": "https://forms.gle/REPLACE_WITH_PROOF_FORM",
+  "dashboard_url": "https://go.jnn.edu.in/",
+  "tasks": [
+    "linkedin",
+    "wa_share",
+    "wa_status"
+  ],
+  "min_clicks_for_share": 1,
+  "click_dedupe_minutes": 10,
+  "late_proof_until_hour_next_day": 10,
+  "escalate_after_incomplete_days_per_week": 3,
+  "channels": {
+    "email": true,
+    "whatsapp": false
+  },
+  "pilot_departments": ["MBA"],
+  "report_recipients": [
+    "vc@jnn.edu.in",
+    "principal@jnn.edu.in"
+  ]
+}

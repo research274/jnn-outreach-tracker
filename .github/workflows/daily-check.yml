@@ -1,0 +1,61 @@
+name: Daily outreach check
+
+on:
+  schedule:
+    - cron: "25 11 * * 1-6"   # 4:55 pm IST, Mon-Sat: first check and reminders
+    - cron: "25 14 * * 1-6"   # 7:55 pm IST: final reminder, HoDs copied
+    - cron: "25 2 * * 1-6"  # 7:55 am IST, Mon-Sat: morning report on the last working day
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: "5pm, 8pm or morning"
+        required: true
+        default: "5pm"
+      date:
+        description: "YYYY-MM-DD (optional)"
+        required: false
+      send:
+        description: "Really send messages (true/false)"
+        required: true
+        default: "false"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Work out slot
+        id: slot
+        run: |
+          case "${{ github.event.schedule }}" in
+            "25 11 * * 1-6") echo "slot=5pm" >> "$GITHUB_OUTPUT"; echo "send=true" >> "$GITHUB_OUTPUT";;
+            "25 14 * * 1-6") echo "slot=8pm" >> "$GITHUB_OUTPUT"; echo "send=true" >> "$GITHUB_OUTPUT";;
+            "25 2 * * 1-6") echo "slot=morning" >> "$GITHUB_OUTPUT"; echo "send=true" >> "$GITHUB_OUTPUT";;
+            *) echo "slot=${{ inputs.slot }}" >> "$GITHUB_OUTPUT"; echo "send=${{ inputs.send }}" >> "$GITHUB_OUTPUT";;
+          esac
+      - name: Run check
+        env:
+          SHEET_API_URL: ${{ secrets.SHEET_API_URL }}
+          SHEET_API_TOKEN: ${{ secrets.SHEET_API_TOKEN }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          WA_TOKEN: ${{ secrets.WA_TOKEN }}
+          WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+          WA_TEMPLATE: ${{ secrets.WA_TEMPLATE }}
+        run: |
+          ARGS="--slot ${{ steps.slot.outputs.slot }}"
+          [ -n "${{ inputs.date }}" ] && ARGS="$ARGS --date ${{ inputs.date }}"
+          [ "${{ steps.slot.outputs.send }}" = "true" ] && ARGS="$ARGS --send"
+          python -m tracker check $ARGS
+      # The outbox holds names and messages, so it is kept as a private run artifact,
+      # never committed or published.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: outbox-${{ steps.slot.outputs.slot }}-${{ github.run_id }}
+          path: outbox/
+          retention-days: 30

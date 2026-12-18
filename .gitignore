@@ -1,0 +1,5 @@
+outbox/
+data/status.csv
+__pycache__/
+*.pyc
+.env

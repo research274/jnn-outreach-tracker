@@ -1,0 +1,100 @@
+{
+ "demo": true,
+ "date": "2026-12-17",
+ "slot": "5pm",
+ "dates": [
+  "2026-12-17"
+ ],
+ "rows": [
+  {
+   "code": "FAC001",
+   "name": "Dr. A. Kumar",
+   "dept": "CSE",
+   "creative": "h26",
+   "result": "complete",
+   "missing": "",
+   "clicks": 14
+  },
+  {
+   "code": "FAC004",
+   "name": "Ms. R. Priya",
+   "dept": "ECE",
+   "creative": "h26",
+   "result": "complete",
+   "missing": "",
+   "clicks": 6
+  },
+  {
+   "code": "FAC011",
+   "name": "Mr. S. Vignesh",
+   "dept": "MECH",
+   "creative": "h26",
+   "result": "pending_check",
+   "missing": "",
+   "clicks": 3
+  },
+  {
+   "code": "FAC017",
+   "name": "Dr. M. Lakshmi",
+   "dept": "MBA",
+   "creative": "h26",
+   "result": "partial",
+   "missing": "linkedin",
+   "clicks": 9
+  },
+  {
+   "code": "FAC023",
+   "name": "Mr. K. Arun",
+   "dept": "CSE",
+   "creative": "h26",
+   "result": "partial",
+   "missing": "wa_share wa_status",
+   "clicks": 0
+  },
+  {
+   "code": "FAC031",
+   "name": "Ms. T. Divya",
+   "dept": "IT",
+   "creative": "h26",
+   "result": "nothing_done",
+   "missing": "linkedin wa_share wa_status",
+   "clicks": 0
+  },
+  {
+   "code": "FAC042",
+   "name": "Dr. P. Ramesh",
+   "dept": "EEE",
+   "creative": "h26",
+   "result": "complete",
+   "missing": "",
+   "clicks": 21
+  },
+  {
+   "code": "FAC058",
+   "name": "Mrs. G. Anitha",
+   "dept": "S&H",
+   "creative": "h26",
+   "result": "partial",
+   "missing": "linkedin wa_status",
+   "clicks": 3
+  },
+  {
+   "code": "FAC066",
+   "name": "Mr. J. Prakash",
+   "dept": "CIVIL",
+   "creative": "h26",
+   "result": "exempt",
+   "missing": "",
+   "clicks": 0
+  },
+  {
+   "code": "FAC090",
+   "name": "Dr. N. Saranya",
+   "dept": "AI&DS",
+   "creative": "h26",
+   "result": "partial",
+   "missing": "wa_status",
+   "clicks": 5
+  }
+ ]
+}
