@@ -12,7 +12,7 @@
  *   DASHBOARD_KEY   passcode that HoDs/Principals/VC type into the dashboard
  *
  * Endpoints
- *   GET  ?action=click&c=h26&f=FAC023&v=<visitor>   public, called by docs/r/ redirect page
+ *   GET  ?action=click&cr=h26&f=FAC023&v=<visitor>  (not "c": Google reserves it)   public, called by docs/r/ redirect page
  *   GET  ?action=read&tab=faculty&token=...         checker (GitHub Actions)
  *   GET  ?action=dashboard&key=...&date=YYYY-MM-DD  dashboard page
  *   POST {action:"append", tab, token, rows:[{...}]} checker writes the status tab
@@ -49,7 +49,7 @@ function auth_(token) {
 
 function recordClick_(p) {
   const code = String(p.f || '').toUpperCase();
-  const creative = String(p.c || '');
+  const creative = String(p.cr || '');
   // Only accept codes and creatives that exist, so random hits do not pollute the counts
   if (!/^[A-Z]{2,5}\d{2,5}$/.test(code) || !/^[a-z0-9_-]{1,20}$/i.test(creative)) return json_({ ok: false });
   const known = readTab_('faculty').some(r => r.code === code);
@@ -98,6 +98,9 @@ function appendRows_(tab, rows) {
   const sh = sheet_(tab);
   const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
   const data = rows.map(o => head.map(h => (o[h] === undefined ? '' : o[h])));
+  // Grow the tab when it is nearly full; new rows copy the plain-text format of the last row
+  const free = sh.getMaxRows() - sh.getLastRow();
+  if (free < data.length) sh.insertRowsAfter(sh.getMaxRows(), data.length + 500);
   sh.getRange(sh.getLastRow() + 1, 1, data.length, head.length).setValues(data);
 }
 
