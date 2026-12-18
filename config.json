@@ -1,9 +1,9 @@
 {
   "institution": "J.N.N Group of Institutions",
   "timezone_offset_minutes": 330,
-  "link_base": "https://go.jnn.edu.in/r/",
-  "proof_form_url": "https://forms.gle/REPLACE_WITH_PROOF_FORM",
-  "dashboard_url": "https://go.jnn.edu.in/",
+  "link_base": "https://research274.github.io/jnn-outreach-tracker/r/",
+  "proof_form_url": "https://docs.google.com/forms/d/e/1FAIpQLSdRuWNrwTGlnU1O5imZ2W0sBWj8I_58c3AowUec8S2RE4zuYw/viewform",
+  "dashboard_url": "https://research274.github.io/jnn-outreach-tracker/",
   "tasks": [
     "linkedin",
     "wa_share",
