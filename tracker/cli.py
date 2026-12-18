@@ -95,11 +95,18 @@ def cmd_check(args, cfg):
                              "creative_id": r.creative_id, "result": r.result,
                              "missing": " ".join(r.missing), "clicks": r.clicks} for r in results])
     path = out.save()
+    # The repository is public, so messages (names, emails) are kept in the private
+    # Google Sheet ("outbox" tab), never in GitHub run logs or artifacts.
+    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    store.append("outbox", [{"run_at": stamp, "date": day.isoformat(), "slot": args.slot,
+                             "mode": "dry run" if not args.send else "sent",
+                             "to": m["to"], "via": "+".join(m["via"]) or "none",
+                             "subject": m["subject"], "body": m["body"]} for m in out.log])
     counts = defaultdict(int)
     for r in results:
         counts[r.result] += 1
     print(f"{day} {args.slot}: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
-    print(f"{len(out.log)} message(s) {'sent' if args.send else 'prepared (dry run)'}; log: {path}")
+    print(f"{len(out.log)} message(s) {'sent' if args.send else 'prepared (dry run)'}; copies in the outbox tab of the sheet")
 
 
 def main():
