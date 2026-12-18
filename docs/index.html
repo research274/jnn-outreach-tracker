@@ -9,33 +9,37 @@
 :root{--navy:#1F3A5F;--line:#d6dde6;--ok:#DFF2E1;--wait:#FFF1D6;--bad:#F9E0E0;--ex:#E8EEF5}
 *{box-sizing:border-box}body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:0;color:#1d2733;background:#f6f8fb}
 header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
-header h1{font-size:18px;margin:0}main{max-width:1100px;margin:0 auto;padding:18px}
+header h1{font-size:18px;margin:0}main{max-width:1150px;margin:0 auto;padding:18px}
 .card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:16px}
+.card h3{margin:0 0 10px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .kpi b{display:block;font-size:26px;color:var(--navy)}.kpi span{font-size:13px;color:#5a6878}
-table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{background:#eef2f7;font-weight:600}td.num,th.num{text-align:right}
 .tag{padding:2px 8px;border-radius:10px;font-size:12px;white-space:nowrap}
 .complete{background:var(--ok)}.pending_check{background:var(--wait)}.partial,.nothing_done{background:var(--bad)}.exempt{background:var(--ex)}
+.role{background:#fff;color:var(--navy);border-radius:12px;padding:3px 10px;font-size:13px;font-weight:600}
 .bar{height:8px;background:#e5eaf0;border-radius:4px;overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:#3c7a52}
-.controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}select,input,button{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
-button{background:var(--navy);color:#fff;border:none;cursor:pointer}#login{max-width:360px;margin:60px auto}
-.muted{color:#5a6878;font-size:13px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}select,input,textarea,button{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+button{background:var(--navy);color:#fff;border:none;cursor:pointer}button.small{padding:3px 9px;font-size:13px}button.link{background:none;color:var(--navy);text-decoration:underline;padding:0}
+#login{max-width:380px;margin:60px auto}.muted{color:#5a6878;font-size:13px}
+.actform{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.actform input{flex:1;min-width:160px}
+.msg{font-size:13px;margin-top:6px}.err{color:#a33}.okmsg{color:#2f6b44}
 </style>
 </head>
 <body>
-<header><h1>Faculty Outreach Tracker</h1><span id="stamp" class="muted" style="color:#cfd9e6"></span></header>
+<header><h1>Faculty Outreach Tracker</h1><span id="who"></span><span id="stamp" class="muted" style="color:#cfd9e6"></span></header>
 <main>
   <div id="login" class="card">
-    <p><b>Enter the dashboard passcode</b></p>
-    <p class="muted">Given by the PR desk to HoDs, Principals and the Vice Chairman.</p>
+    <p><b>Enter your passcode</b></p>
+    <p class="muted">Each HoD, Principal and the Vice Chairman has a personal passcode from the PR desk. What you see depends on your role.</p>
     <form id="lf"><input id="key" type="password" autocomplete="current-password" style="width:100%;margin-bottom:8px"><button>Open</button></form>
-    <p id="err" class="muted" style="color:#a33"></p>
+    <p id="err" class="msg err"></p>
   </div>
   <div id="app" hidden>
     <div class="card kpis" id="kpis"></div>
-    <div class="card"><h3 style="margin-top:0">By department</h3><table id="depts"></table></div>
-    <div class="card"><h3 style="margin-top:0">Faculty</h3>
+    <div class="card"><h3>By department</h3><table id="depts"></table><div id="deptform"></div></div>
+    <div class="card"><h3>Faculty</h3>
       <div class="controls">
         <select id="fdept"><option value="">All departments</option></select>
         <select id="fres"><option value="">All results</option><option value="complete">Complete</option>
@@ -45,60 +49,130 @@ button{background:var(--navy);color:#fff;border:none;cursor:pointer}#login{max-w
       </div>
       <table id="fac"></table>
     </div>
+    <div class="card"><h3 id="acttitle">Follow-up actions</h3><p class="muted" id="actnote"></p><table id="acts"></table></div>
   </div>
 </main>
 <script>
 const API = "https://script.google.com/macros/s/AKfycbyDBdJvn5IfEupdVEo3xqrDLMFvLoUlhy3HYcjs8jsjGgNKbP7ZZG0pQ12Ssz7I3psOew/exec";
 const LABEL = {complete:"Complete",pending_check:"Pending check",partial:"Partly done",nothing_done:"Nothing done",exempt:"Exempt"};
 const TASK = {linkedin:"LinkedIn",wa_share:"WA share",wa_status:"WA Status"};
+const ROLE = {hod:"HoD",principal:"Principal",vc:"Vice Chairman"};
+// What each role can record, and about whom
+const FAC_ACTIONS = {
+  hod: ["Phoned the faculty member","Met in person","Reminded on WhatsApp","Marked as on leave / on duty","Other"],
+  principal: ["Spoke to the faculty member","Other"],
+  vc: ["Spoke to the faculty member","Other"]
+};
+const DEPT_ACTIONS = {
+  principal: ["Spoke to the HoD","Reminded the HoD in writing","Escalated to the Vice Chairman","Other"],
+  vc: ["Spoke to the Principal","Spoke to the HoD","Instruction given","Other"]
+};
+const ACT_NOTE = {
+  hod: "Your own follow-up actions. Your Principal and the Vice Chairman can see them.",
+  principal: "Actions by the HoDs of your departments and your own. The Vice Chairman can see yours.",
+  vc: "All actions by HoDs and Principals."
+};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let DATA = null;
+let DATA = null, KEY = "";
 
 async function load(key) {
   const demo = new URLSearchParams(location.search).has("demo");
   const res = await fetch(demo ? "sample-data.json" : `${API}?action=dashboard&key=${encodeURIComponent(key)}`);
   const d = await res.json();
-  if (d.error) throw new Error(d.error === "wrong passcode" ? "Wrong passcode. Check DASHBOARD_KEY in Apps Script > Project Settings > Script properties." : d.error);
-  if (!d.rows || !d.rows.length) throw new Error("Passcode accepted. No results yet: the dashboard fills in after the first daily check has run with a creative in the sheet.");
-  DATA = d; render();
+  if (d.error) throw new Error(d.error === "wrong passcode" ? "Wrong passcode. Ask the PR desk to check or reset it." : d.error);
+  KEY = key; DATA = d;
   $("login").hidden = true; $("app").hidden = false;
+  render();
+}
+
+async function logAction(payload, msgEl) {
+  msgEl.className = "msg"; msgEl.textContent = "Saving…";
+  try {
+    const r = await fetch(API, {method: "POST", body: JSON.stringify(Object.assign({action: "log", key: KEY, date: DATA.date}, payload))});
+    const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    msgEl.className = "msg okmsg"; msgEl.textContent = "Saved.";
+    await load(KEY);
+  } catch (e) { msgEl.className = "msg err"; msgEl.textContent = "Not saved: " + e.message; }
+}
+
+function actForm(options, payloadBase) {
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `<div class="actform"><select>${options.map(o => `<option>${esc(o)}</option>`).join("")}</select>
+    <input placeholder="Note (optional)" maxlength="500"><button class="small">Save</button></div><div class="msg"></div>`;
+  const [sel, note, btn] = wrap.querySelectorAll("select,input,button");
+  btn.onclick = () => logAction(Object.assign({act: sel.value, note: note.value}, payloadBase), wrap.querySelector(".msg"));
+  return wrap;
 }
 
 function render() {
-  const rows = DATA.rows;
-  $("stamp").textContent = `${DATA.date} · ${DATA.slot} check${DATA.demo ? " · sample data" : ""}`;
+  const u = DATA.user || {role: "vc", label: "Demo", name: "Sample data", depts: ["ALL"]};
+  $("who").innerHTML = `<span class="role">${esc(u.label)}: ${esc(u.name)}${u.depts[0] !== "ALL" ? " (" + esc(u.depts.join(", ")) + ")" : ""}</span>`;
+  $("stamp").textContent = DATA.date ? `${DATA.date} · ${DATA.slot} check${DATA.demo ? " · sample data" : ""}` : "No checks yet";
+  const rows = DATA.rows || [];
   const counted = rows.filter(r => r.result !== "exempt");
   const done = counted.filter(r => r.result === "complete").length;
   const pct = counted.length ? Math.round(100 * done / counted.length) : 0;
   const n = k => rows.filter(r => r.result === k).length;
   $("kpis").innerHTML = [[pct + "%","Completion"],[done,"Complete"],[n("partial")+n("pending_check"),"Partly done / to verify"],
-    [n("nothing_done"),"Nothing done"],[rows.reduce((a,r)=>a+(+r.clicks||0),0),"Share-link clicks"]]
+    [n("nothing_done"),"Nothing done"],[(DATA.actions||[]).filter(a => a.date === DATA.date).length,"Follow-up actions today"]]
     .map(([v,l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
+
   const depts = {};
   rows.forEach(r => { const d = depts[r.dept] ??= {f:0,c:0,p:0,z:0,e:0}; d.f++;
     if (r.result==="complete") d.c++; else if (r.result==="nothing_done") d.z++; else if (r.result==="exempt") d.e++; else d.p++; });
-  $("depts").innerHTML = `<tr><th>Department</th><th class="num">Faculty</th><th class="num">Complete</th><th class="num">Partly</th><th class="num">Nothing</th><th class="num">Exempt</th><th>Completion</th></tr>` +
+  const canDept = !!DEPT_ACTIONS[u.role];
+  $("depts").innerHTML = `<tr><th>Department</th><th class="num">Faculty</th><th class="num">Complete</th><th class="num">Partly</th><th class="num">Nothing</th><th class="num">Exempt</th><th>Completion</th>${canDept?"<th></th>":""}</tr>` +
     Object.entries(depts).sort().map(([k,d]) => { const c=d.f-d.e, p=c?Math.round(100*d.c/c):null;
       return `<tr><td>${esc(k)}</td><td class="num">${d.f}</td><td class="num">${d.c}</td><td class="num">${d.p}</td><td class="num">${d.z}</td><td class="num">${d.e}</td>
-      <td>${p===null?"–":`<div style="display:flex;gap:8px;align-items:center"><div class="bar"><i style="width:${p}%"></i></div>${p}%</div>`}</td></tr>`; }).join("");
+      <td>${p===null?"–":`<div style="display:flex;gap:8px;align-items:center"><div class="bar"><i style="width:${p}%"></i></div>${p}%</div>`}</td>
+      ${canDept?`<td><button class="small" data-dept="${esc(k)}">Record action</button></td>`:""}</tr>`; }).join("");
+  $("depts").querySelectorAll("button[data-dept]").forEach(b => b.onclick = () => {
+    const dept = b.dataset.dept, box = $("deptform"); box.innerHTML = `<p class="muted" style="margin:10px 0 0">Action about ${esc(dept)} (${u.role==="vc"?"Principal / HoD":"HoD of " + esc(dept)}):</p>`;
+    box.appendChild(actForm(DEPT_ACTIONS[u.role], {dept, target: u.role==="vc" ? "Principal / HoD, " + dept : "HoD, " + dept}));
+  });
   const sel = $("fdept"); if (sel.options.length === 1) Object.keys(depts).sort().forEach(d => sel.add(new Option(d, d)));
-  renderFaculty();
+  renderFaculty(); renderActions();
 }
 
 function renderFaculty() {
+  const u = DATA.user || {role: "vc"};
   const d = $("fdept").value, r = $("fres").value, q = $("fq").value.toLowerCase();
-  const rows = DATA.rows.filter(x => (!d || x.dept===d) && (!r || x.result===r) && (!q || (x.name+x.code).toLowerCase().includes(q)));
-  $("fac").innerHTML = `<tr><th>Code</th><th>Name</th><th>Dept</th><th>Result</th><th>Pending</th><th class="num">Clicks</th></tr>` +
-    rows.map(x => `<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td>${esc(x.dept)}</td>
+  const rows = (DATA.rows||[]).filter(x => (!d || x.dept===d) && (!r || x.result===r) && (!q || (x.name+x.code).toLowerCase().includes(q)));
+  const lastAct = {};
+  (DATA.actions||[]).forEach(a => { if (a.target && !lastAct[a.target]) lastAct[a.target] = a; });
+  $("fac").innerHTML = `<tr><th>Code</th><th>Name</th><th>Dept</th><th>Result</th><th>Pending</th><th class="num">Clicks</th><th>Latest action</th><th></th></tr>` +
+    rows.map(x => { const la = lastAct[x.code]; const pend = x.result === "partial" || x.result === "nothing_done";
+      return `<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td>${esc(x.dept)}</td>
       <td><span class="tag ${esc(x.result)}">${LABEL[x.result]||esc(x.result)}</span></td>
-      <td>${esc((x.missing||"").split(" ").filter(Boolean).map(t=>TASK[t]||t).join(", "))}</td><td class="num">${x.clicks}</td></tr>`).join("");
+      <td>${esc((x.missing||"").split(" ").filter(Boolean).map(t=>TASK[t]||t).join(", "))}</td><td class="num">${x.clicks}</td>
+      <td class="muted">${la ? esc(la.action) + " (" + esc(ROLE[la.by_role]||la.by_role) + ")" : ""}</td>
+      <td>${pend && !DATA.demo ? `<button class="small" data-code="${esc(x.code)}">Record action</button>` : ""}</td></tr>
+      <tr hidden id="af-${esc(x.code)}"><td colspan="8"></td></tr>`; }).join("");
+  $("fac").querySelectorAll("button[data-code]").forEach(b => b.onclick = () => {
+    const x = DATA.rows.find(y => y.code === b.dataset.code), tr = $("af-" + x.code), cell = tr.firstElementChild;
+    tr.hidden = !tr.hidden; cell.innerHTML = "";
+    cell.appendChild(actForm(FAC_ACTIONS[u.role] || FAC_ACTIONS.vc, {dept: x.dept, target: x.code}));
+  });
+}
+
+function renderActions() {
+  const u = DATA.user || {role: "vc"};
+  $("actnote").textContent = ACT_NOTE[u.role] || "";
+  const names = {}; (DATA.rows||[]).forEach(r => names[r.code] = r.name);
+  const acts = DATA.actions || [];
+  $("acts").innerHTML = acts.length ? `<tr><th>When</th><th>By</th><th>Dept</th><th>About</th><th>Action</th><th>Note</th></tr>` +
+    acts.map(a => `<tr><td>${esc(String(a.timestamp).replace("T"," ").slice(0,16))}</td>
+      <td>${esc(a.by_name)} <span class="muted">(${esc(ROLE[a.by_role]||a.by_role)})</span></td><td>${esc(a.dept)}</td>
+      <td>${esc(names[a.target] ? names[a.target] + " (" + a.target + ")" : a.target)}</td><td>${esc(a.action)}</td><td>${esc(a.note)}</td></tr>`).join("")
+    : `<tr><td class="muted">No actions recorded yet.</td></tr>`;
 }
 
 ["fdept","fres","fq"].forEach(id => $(id).addEventListener("input", renderFaculty));
 $("lf").addEventListener("submit", e => { e.preventDefault(); $("err").textContent = "";
   load($("key").value).catch(err => $("err").textContent = err.message); });
-if (new URLSearchParams(location.search).has("demo")) load("");
+if (new URLSearchParams(location.search).has("demo")) load("").catch(err => $("err").textContent = err.message);
 </script>
 </body>
 </html>
