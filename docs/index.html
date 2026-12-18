@@ -48,7 +48,7 @@ button{background:var(--navy);color:#fff;border:none;cursor:pointer}#login{max-w
   </div>
 </main>
 <script>
-const API = "https://script.google.com/macros/s/REPLACE_WITH_DEPLOYMENT_ID/exec";
+const API = "https://script.google.com/macros/s/AKfycbyDBdJvn5IfEupdVEo3xqrDLMFvLoUlhy3HYcjs8jsjGgNKbP7ZZG0pQ12Ssz7I3psOew/exec";
 const LABEL = {complete:"Complete",pending_check:"Pending check",partial:"Partly done",nothing_done:"Nothing done",exempt:"Exempt"};
 const TASK = {linkedin:"LinkedIn",wa_share:"WA share",wa_status:"WA Status"};
 const $ = id => document.getElementById(id);
@@ -59,7 +59,8 @@ async function load(key) {
   const demo = new URLSearchParams(location.search).has("demo");
   const res = await fetch(demo ? "sample-data.json" : `${API}?action=dashboard&key=${encodeURIComponent(key)}`);
   const d = await res.json();
-  if (d.error) throw new Error(d.error);
+  if (d.error) throw new Error(d.error === "wrong passcode" ? "Wrong passcode. Check DASHBOARD_KEY in Apps Script > Project Settings > Script properties." : d.error);
+  if (!d.rows || !d.rows.length) throw new Error("Passcode accepted. No results yet: the dashboard fills in after the first daily check has run with a creative in the sheet.");
   DATA = d; render();
   $("login").hidden = true; $("app").hidden = false;
 }
