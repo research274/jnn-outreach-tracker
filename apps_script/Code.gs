@@ -5,17 +5,27 @@
  * Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone).
  *
  * Sheet tabs (row 1 = headers, same columns as the CSV files in data/):
- *   faculty, creatives, proofs, clicks, leave, status
+ *   faculty, creatives, proofs, clicks, leave, status, outbox
+ *   users    name, role (hod | principal | vc), depts (e.g. "MBA" or "MBA,CSE" or "ALL"), email, passcode_hash
+ *   actions  timestamp, date, by_role, by_name, dept, target, action, note
+ *
+ * Who sees what on the dashboard (each person has their own passcode):
+ *   hod        faculty of their own department(s) + their own actions
+ *   principal  faculty of their departments + actions of those HoDs + their own actions
+ *   vc         everything, including all Principals' actions
+ * Passcodes are stored only as SHA-256 hashes. Set one with the sheet menu
+ * "Outreach tracker > Set passcode for the selected user row".
  *
  * Script properties (Project Settings > Script properties):
  *   API_TOKEN       long random string; also saved as GitHub secret SHEET_API_TOKEN
- *   DASHBOARD_KEY   passcode that HoDs/Principals/VC type into the dashboard
+ *   DASHBOARD_KEY   optional master passcode (acts as Vice Chairman); delete it once users have passcodes
  *
  * Endpoints
  *   GET  ?action=click&cr=h26&f=FAC023&v=<visitor>  (not "c": Google reserves it)   public, called by docs/r/ redirect page
  *   GET  ?action=read&tab=faculty&token=...         checker (GitHub Actions)
  *   GET  ?action=dashboard&key=...&date=YYYY-MM-DD  dashboard page
  *   POST {action:"append", tab, token, rows:[{...}]} checker writes the status tab
+ *   POST {action:"log", key, dept, target, act, note}  HoD / Principal / VC records a follow-up action
  */
 const props = PropertiesService.getScriptProperties();
 
@@ -34,6 +44,7 @@ function doGet(e) {
 function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
+    if (body.action === 'log') return logAction_(body);
     auth_(body.token);
     if (body.action !== 'append') return json_({ error: 'unknown action' });
     appendRows_(body.tab, body.rows || []);
@@ -60,8 +71,41 @@ function recordClick_(p) {
   return json_({ ok: true, target: cr ? cr.asset_url : null });
 }
 
+const ROLE_LABEL = { hod: 'HoD', principal: 'Principal', vc: 'Vice Chairman' };
+
+function hash_(passcode) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+    'jnn-outreach:' + String(passcode).trim(), Utilities.Charset.UTF_8);
+  return bytes.map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
+}
+
+/** Finds the person a passcode belongs to, with the departments they may see. */
+function userForKey_(key) {
+  if (!key) throw new Error('wrong passcode');
+  const master = props.getProperty('DASHBOARD_KEY');
+  if (master && key === master) return { name: 'Administrator', role: 'vc', all: true, depts: [] };
+  const h = hash_(key);
+  const u = readTab_('users').find(r => r.passcode_hash && r.passcode_hash === h);
+  if (!u) throw new Error('wrong passcode');
+  const role = String(u.role).trim().toLowerCase();
+  if (!ROLE_LABEL[role]) throw new Error('unknown role for ' + u.name);
+  const depts = String(u.depts || '').split(',').map(d => d.trim()).filter(Boolean);
+  return { name: u.name, role: role, all: role === 'vc' || depts.indexOf('ALL') >= 0, depts: depts };
+}
+
+function inScope_(user, dept) { return user.all || user.depts.indexOf(dept) >= 0; }
+
+/** Which recorded actions a person may see. */
+function canSeeAction_(user, a) {
+  if (user.role === 'vc') return true;
+  const mine = a.by_name === user.name && a.by_role === user.role;
+  if (user.role === 'hod') return mine;
+  if (user.role === 'principal') return mine || (a.by_role === 'hod' && inScope_(user, a.dept));
+  return false;
+}
+
 function dashboard_(p) {
-  if (!p.key || p.key !== props.getProperty('DASHBOARD_KEY')) throw new Error('wrong passcode');
+  const user = userForKey_(p.key);
   const rows = readTab_('status');
   const dates = [...new Set(rows.map(r => r.date))].sort();
   const date = p.date || dates[dates.length - 1];
@@ -72,11 +116,55 @@ function dashboard_(p) {
   const latest = forDay.filter(r => r.slot === slot);
   const fac = {};
   readTab_('faculty').forEach(f => fac[f.code] = { name: f.name, dept: f.dept });
-  return json_({
-    date: date, slot: slot, dates: dates.slice(-30),
-    rows: latest.map(r => ({ code: r.code, name: (fac[r.code] || {}).name, dept: (fac[r.code] || {}).dept,
+  const visible = latest
+    .map(r => ({ code: r.code, name: (fac[r.code] || {}).name, dept: (fac[r.code] || {}).dept,
       creative: r.creative_id, result: r.result, missing: r.missing, clicks: Number(r.clicks) }))
+    .filter(r => inScope_(user, r.dept));
+  const actions = readTab_('actions').filter(a => canSeeAction_(user, a))
+    .sort((a, b) => (a.timestamp < b.timestamp ? 1 : -1)).slice(0, 200);
+  return json_({
+    user: { name: user.name, role: user.role, label: ROLE_LABEL[user.role], depts: user.all ? ['ALL'] : user.depts },
+    date: date, slot: slot, dates: dates.slice(-30), rows: visible, actions: actions
   });
+}
+
+function logAction_(b) {
+  const user = userForKey_(b.key);
+  const dept = String(b.dept || '').trim();
+  if (!dept || !inScope_(user, dept)) throw new Error('not allowed for this department');
+  const act = String(b.act || '').trim().slice(0, 80);
+  if (!act) throw new Error('choose an action');
+  const now = new Date();
+  appendRows_('actions', [{
+    timestamp: Utilities.formatDate(now, 'Asia/Kolkata', "yyyy-MM-dd'T'HH:mm:ss'+05:30'"),
+    date: String(b.date || Utilities.formatDate(now, 'Asia/Kolkata', 'yyyy-MM-dd')).slice(0, 10),
+    by_role: user.role, by_name: user.name, dept: dept,
+    target: String(b.target || '').slice(0, 60), action: act, note: String(b.note || '').slice(0, 500)
+  }]);
+  return json_({ ok: true });
+}
+
+/** Sheet menu for the PR desk: set a person's passcode without storing it in plain text. */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Outreach tracker')
+    .addItem('Set passcode for the selected user row', 'setPasscode')
+    .addToUi();
+}
+
+function setPasscode() {
+  const ui = SpreadsheetApp.getUi();
+  const sh = SpreadsheetApp.getActiveSheet();
+  if (sh.getName() !== 'users') { ui.alert('Open the users tab and click a cell in the person\'s row first.'); return; }
+  const row = sh.getActiveCell().getRow();
+  if (row < 2) { ui.alert('Click a cell in the person\'s row (not the header).'); return; }
+  const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  const name = sh.getRange(row, head.indexOf('name') + 1).getValue();
+  const r = ui.prompt('Passcode for ' + name, 'At least 8 characters. Tell it to ' + name + ' privately.', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const code = r.getResponseText().trim();
+  if (code.length < 8) { ui.alert('Too short: use at least 8 characters.'); return; }
+  sh.getRange(row, head.indexOf('passcode_hash') + 1).setValue(hash_(code));
+  ui.alert('Passcode set for ' + name + '.');
 }
 
 function sheet_(tab) {
