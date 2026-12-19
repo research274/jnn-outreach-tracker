@@ -10,7 +10,7 @@ from tracker.store import CsvStore
 
 ROOT = Path(__file__).resolve().parent.parent
 CFG = json.loads((ROOT / "config.json").read_text())
-CFG["pilot_departments"] = []
+CFG["pilot_departments"] = []  # tests use all sample faculty, whatever the pilot setting
 DAY = date(2026, 12, 17)
 
 
@@ -77,3 +77,28 @@ class Rules(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Sending(unittest.TestCase):
+    def test_no_sending_from_sample_data(self):
+        import io, contextlib, argparse
+        from tracker.cli import cmd_check
+        buf = io.StringIO()
+        args = argparse.Namespace(slot="morning", date="2026-12-17", send=True, config="config.json")
+        with contextlib.redirect_stdout(buf):
+            cmd_check(args, CFG)
+        self.assertIn("Not sending", buf.getvalue())
+
+    def test_failed_send_does_not_stop_others(self):
+        from tracker.notify import Outbox
+        cfg = dict(CFG, channels={"email": True, "whatsapp": False})
+        out = Outbox(cfg, dry_run=False)
+        import tracker.notify as n
+        orig = n.send_email
+        n.send_email = lambda *a: (_ for _ in ()).throw(OSError("no server"))
+        try:
+            out.send("a@x", None, "s", "b"); out.send("b@x", None, "s", "b")
+        finally:
+            n.send_email = orig
+        self.assertEqual(len(out.log), 2)
+        self.assertEqual(len(out.failures), 2)
