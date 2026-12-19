@@ -51,20 +51,28 @@ class Outbox:
         self.cfg = cfg
         self.dry_run = dry_run
         self.log = []
+        self.failures = []
         self.path = Path("outbox") / f"{tag}.txt"
 
     def send(self, to_email, to_phone, subject, body):
         ch = self.cfg.get("channels", {})
         sent = []
         if ch.get("email") and to_email:
-            if not self.dry_run:
-                send_email(to_email, subject, body)
-            sent.append("email")
+            sent.append(self._try("email", lambda: send_email(to_email, subject, body)))
         if ch.get("whatsapp") and to_phone:
-            if not self.dry_run:
-                send_whatsapp(to_phone, body)
-            sent.append("whatsapp")
+            sent.append(self._try("whatsapp", lambda: send_whatsapp(to_phone, body)))
         self.log.append({"to": to_email or to_phone, "via": sent, "subject": subject, "body": body})
+
+    def _try(self, channel, fn):
+        """Sends one message; a failure is recorded and the run carries on with the others."""
+        if self.dry_run:
+            return channel
+        try:
+            fn()
+            return channel
+        except Exception as e:  # noqa: BLE001 - report every failure, never stop the run
+            self.failures.append(f"{channel}: {type(e).__name__}: {e}")
+            return channel + " FAILED"
 
     def save(self):
         self.path.parent.mkdir(exist_ok=True)

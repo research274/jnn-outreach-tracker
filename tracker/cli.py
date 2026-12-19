@@ -7,6 +7,7 @@
 """
 import argparse
 import json
+import os
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -14,7 +15,7 @@ from pathlib import Path
 from .checker import TASK_LABELS, check_day, dept_summary
 from .links import write_links
 from .notify import Outbox, faculty_reminder, hod_note
-from .store import get_store
+from .store import CsvStore, get_store
 
 
 def load_cfg(path="config.json"):
@@ -41,6 +42,15 @@ def status_payload(day, creatives, results, summary):
 
 def cmd_check(args, cfg):
     store = get_store()
+    if args.send and isinstance(store, CsvStore):
+        # Never send real messages built from the sample data in data/.
+        print("Not sending: the Google Sheet is not connected (GitHub secrets SHEET_API_URL and "
+              "SHEET_API_TOKEN are needed). Nothing was checked or sent.")
+        return
+    if args.send and cfg.get("channels", {}).get("email") and not os.environ.get("SMTP_PASS"):
+        print("Email sending is not set up yet (GitHub secret SMTP_PASS is missing): "
+              "reminders are prepared and copied to the outbox tab, but not emailed.")
+        cfg = dict(cfg, channels=dict(cfg.get("channels", {}), email=False))
     day = datetime.strptime(args.date, "%Y-%m-%d").date() if args.date else local_today(cfg)
     if args.slot == "morning" and not args.date:
         # Report on the last day that had a creative (Monday morning reports on Saturday)
@@ -107,6 +117,11 @@ def cmd_check(args, cfg):
         counts[r.result] += 1
     print(f"{day} {args.slot}: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
     print(f"{len(out.log)} message(s) {'sent' if args.send else 'prepared (dry run)'}; copies in the outbox tab of the sheet")
+    if out.failures:
+        print(f"{len(out.failures)} message(s) could not be sent:")
+        for f in out.failures[:20]:
+            print("  " + f)
+        raise SystemExit(1)  # makes GitHub email the owner, after every other message has gone out
 
 
 def main():
