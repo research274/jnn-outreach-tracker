@@ -55,6 +55,12 @@ const INSTITUTIONS = {
   JNNCAS: 'J.N.N College of Arts and Science',
   KJNEC: 'K.J.N Educational College'
 };
+/** Departments offered at registration, with the letters used in faculty codes. No commas inside a name. */
+const DEPTS = {
+  JNNIE: { 'Artificial Intelligence and Data Science': 'ADS', 'Agricultural Engineering': 'AGR', 'Biomedical Engineering': 'BME', 'Computer Science and Engineering': 'CSE', 'CSE (Cybersecurity)': 'CYS', 'Electronics and Communication Engineering': 'ECE', 'Electronics (VLSI Design and Technology)': 'VLSI', 'Robotics and Automation': 'RA', 'MBA': 'MBA', 'Science and Humanities': 'SH' },
+  JNNCAS: { 'Commerce': 'COM', 'Computer Applications (BCA)': 'BCA', 'Computer Science': 'CS', 'Biochemistry': 'BIO', 'English': 'ENG', 'Management (BBA)': 'BBA' },
+  KJNEC: { 'Education (B.Ed)': 'EDU' }
+};
 const ROLE_LABEL = { admin: 'Administrator', principal: 'Principal', hod: 'HoD', faculty: 'Faculty' };
 
 /* ------------------------------------------------------------------ entry points */
@@ -149,7 +155,7 @@ function roleOf_(me, wanted) {
 function canSeeFaculty_(r, f) {
   if (r.role === 'admin') return true;
   if (r.role === 'principal') return (f.institution || '') === r.institution;
-  if (r.role === 'hod') return r.depts.indexOf(f.dept) >= 0 && (!r.institution || !f.institution || f.institution === r.institution);
+  if (r.role === 'hod') return r.depts.some(d => same_(d, f.dept)) && (!r.institution || !f.institution || f.institution === r.institution);
   return false;
 }
 
@@ -159,7 +165,18 @@ function lastRegistration_(email) {
   const x = readTab_('registrations').filter(q => String(q.email).toLowerCase() === email).pop();
   return x ? { status: x.status, role: x.role, dept: x.dept, institution: x.institution } : null;
 }
-function deptList_() { return [...new Set(readTab_('faculty').map(f => f.dept).filter(Boolean))].sort(); }
+/** Departments per college: the list above plus any others already in use. */
+function deptList_() {
+  const out = {};
+  Object.keys(INSTITUTIONS).forEach(k => out[k] = Object.keys(DEPTS[k] || {}));
+  const add = (inst, d) => { d = String(d || '').trim(); if (d && out[inst] && !out[inst].some(x => same_(x, d))) out[inst].push(d); };
+  readTab_('faculty').forEach(f => add(f.institution, f.dept));
+  readTab_('users').forEach(u => { if (String(u.role).toLowerCase() === 'hod') list_(u.depts, true).forEach(d => add(u.institution, d)); });
+  return out;
+}
+/** "M.B.A", "mba" and "MBA" are the same department. */
+function same_(a, b) { const n = x => String(x).toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, ''); return n(a) === n(b); }
+function dept_(inst, d) { d = String(d || '').replace(/,/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); return (deptList_()[inst] || []).find(x => same_(x, d) || same_((DEPTS[inst] || {})[x] || '-', d)) || d; }
 function phone_(v) {
   const d = String(v || '').replace(/\D/g, '');
   if (d.length < 10 || d.length > 13) throw new Error('enter a mobile number with 10 digits');
@@ -175,23 +192,23 @@ function profile_(v) {
 
 /** A signed-in college account that is not in the sheet asks to be added. An administrator approves it. */
 function register_(id, b) {
-  const name = String(b.name || '').trim().slice(0, 80), dept = String(b.dept || '').trim().slice(0, 40), role = String(b.role || '');
+  const name = String(b.name || '').trim().slice(0, 80), dept = String(b.dept || '').trim(), role = String(b.role || '');
   if (name.length < 3) throw new Error('enter your full name');
   if (['faculty', 'hod', 'principal'].indexOf(role) < 0) throw new Error('choose your role');
   if (!Object.prototype.hasOwnProperty.call(INSTITUTIONS, String(b.institution))) throw new Error('choose your college');
-  if (role !== 'principal' && !dept) throw new Error('enter your department');
+  if (role !== 'principal' && dept.replace(/[^a-z]/gi, '').length < 2) throw new Error('enter your department');
   return locked_(() => {
     const last = lastRegistration_(id.email);
     if (last && last.status === 'pending') throw new Error('Your registration is already waiting for approval.');
-    appendRows_('registrations', [{ timestamp: now_(), email: id.email, name: name, role: role, institution: b.institution, dept: role === 'principal' ? '' : dept,
+    appendRows_('registrations', [{ timestamp: now_(), email: id.email, name: name, role: role, institution: b.institution, dept: role === 'principal' ? '' : dept_(b.institution, dept),
       phone: phone_(b.phone), linkedin: profile_(b.linkedin), status: 'pending', decided_by: '' }]);
     return { ok: true };
   });
 }
 
 /** Next free faculty code for a department: MBA05, CSE01 ... (checked against every existing code) */
-function newCode_(dept, used) {
-  let p = String(dept).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
+function newCode_(dept, used, inst) {
+  let p = (DEPTS[inst] || {})[dept] || String(dept).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
   if (p.length < 2) p = 'FAC';
   let n = 1, code;
   do { code = p + ('0' + n++).slice(n > 100 ? -3 : -2); } while (used[code]);
@@ -283,9 +300,9 @@ const OPS = {
       readTab_('registrations').filter(x => want[x._row] && x.status === 'pending').forEach(x => {
         const email = String(x.email).toLowerCase();
         if (yes && x.role === 'faculty') {
-          if (!mails[email]) { const hod = readTab_('users').find(u => String(u.role).toLowerCase() === 'hod' && u.institution === x.institution && list_(u.depts, true).indexOf(x.dept) >= 0);
-            appendRows_('faculty', [{ code: newCode_(x.dept, used), name: x.name, dept: x.dept, email: email, phone: x.phone, linkedin: x.linkedin, hod_email: hod ? hod.email : '', institution: x.institution }]); mails[email] = 1; }
-        } else if (yes) appendRows_('users', [{ email: email, name: x.name, role: x.role, institution: x.institution, depts: x.dept }]);
+          if (!mails[email]) { const hod = readTab_('users').find(u => String(u.role).toLowerCase() === 'hod' && u.institution === x.institution && list_(u.depts, true).some(d => same_(d, x.dept)));
+            appendRows_('faculty', [{ code: newCode_(x.dept, used, x.institution), name: x.name, dept: x.dept, email: email, phone: x.phone, linkedin: x.linkedin, hod_email: hod ? hod.email : '', institution: x.institution }]); mails[email] = 1; }
+        } else if (yes && !readTab_('users').some(u => String(u.email).toLowerCase() === email && u.role === x.role)) appendRows_('users', [{ email: email, name: x.name, role: x.role, institution: x.institution, depts: x.dept }]);
         setCells_('registrations', x._row, { status: yes ? 'approved' : 'declined', decided_by: me.email });
         done.push(x._row);
       });
@@ -457,7 +474,7 @@ const OPS = {
     const r = roleOf_(me, b.as);
     if (r.role === 'faculty') throw new Error('not allowed');
     const dept = String(b.dept || '').trim();
-    if (r.role === 'hod' && r.depts.indexOf(dept) < 0) throw new Error('not allowed for this department');
+    if (r.role === 'hod' && !r.depts.some(d => same_(d, dept))) throw new Error('not allowed for this department');
     const act = String(b.act || '').trim().slice(0, 80);
     if (!act) throw new Error('choose an action');
     appendRows_('actions', [{
@@ -501,7 +518,7 @@ const OPS = {
     if (!/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('enter a valid email');
     const role = String(b.role || '').toLowerCase();
     if (['admin', 'principal', 'hod'].indexOf(role) < 0) throw new Error('role must be admin, principal or hod');
-    const rec = { email: email, name: String(b.name || ''), role: role, institution: String(b.institution || ''), depts: String(b.depts || '') };
+    const rec = { email: email, name: String(b.name || ''), role: role, institution: String(b.institution || ''), depts: list_(b.depts, true).map(d => dept_(b.institution, d)).join(',') };
     const sh = sheet_('users');
     const rows = readTab_('users');
     const old = rows.find(u => String(u.email).toLowerCase() === email && String(u.role).toLowerCase() === role);
