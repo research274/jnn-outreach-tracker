@@ -62,7 +62,7 @@ select.role{border:1px solid var(--line);border-radius:10px;padding:7px 10px;bac
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
 .kpi b{display:block;font-size:28px;font-weight:700;color:var(--red-d);line-height:1.1}.kpi span{font-size:13px;color:var(--muted)}
 .kpi.hl{background:linear-gradient(135deg,var(--red),var(--red-d));color:#fff}.kpi.hl b{color:var(--gold)}.kpi.hl span{color:#f3dfe2}
-table{width:100%;border-collapse:collapse;font-size:14px}
+.card{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:600;background:#FBFAF7}
 td.n,th.n{text-align:right}
@@ -88,9 +88,16 @@ td.n,th.n{text-align:right}
 .spark{width:100%;height:70px}
 .loading{display:flex;align-items:center;gap:10px;color:var(--muted);padding:40px;justify-content:center}
 .spin{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:s 0.8s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+.idle{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:14px 18px;border-radius:12px;display:flex;gap:14px;align-items:center;z-index:60;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:calc(100vw - 30px)}
+.reg{max-width:640px;margin:26px auto}.reg label{display:block;margin-bottom:14px;font-weight:600;font-size:14px}.reg .ctl{width:100%;margin-top:5px;font-weight:400}.reg .two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.scroll{overflow-x:auto}
+.feeds{display:grid;grid-template-columns:1fr 1fr;gap:18px}.feeds .card{margin:0}.feeds iframe{width:100%;height:440px;border:0;border-radius:10px;background:#fff}
+.vids{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}.vid{border:1px solid var(--line);border-radius:12px;overflow:hidden;text-decoration:none;color:inherit;background:#fff;display:block}.vid img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}.vid>div{padding:10px 12px;font-size:14px}
+textarea.ctl{width:100%;min-height:110px;resize:vertical}
 footer{color:var(--muted);font-size:13px;padding:30px 0;text-align:center}
 .toast{position:fixed;right:20px;bottom:20px;background:var(--ink);color:#fff;padding:12px 16px;border-radius:10px;box-shadow:var(--shadow);z-index:50;display:none}
 @media (max-width:900px){.hero .wrap,.cr{grid-template-columns:1fr}.grid3,.grid4{grid-template-columns:1fr 1fr}.kpis{grid-template-columns:repeat(2,1fr)}.hero h1{font-size:34px}.top .user .nm,.top .user .rl{display:none}}
+@media (max-width:700px){.grid3{grid-template-columns:minmax(0,1fr)!important}.minilogos{justify-content:center}.minilogos img{height:32px}.feeds,.reg .two{grid-template-columns:1fr}.user{gap:6px}.user img{display:none}.brand span:last-child{display:none}select.role{max-width:150px}}
 @media (max-width:560px){.grid3,.grid4{grid-template-columns:1fr}table{font-size:13px}th,td{padding:7px}}
 </style>
 </head>
@@ -102,7 +109,7 @@ footer{color:var(--muted);font-size:13px;padding:30px 0;text-align:center}
     <select id="roleSel" class="role" title="View as"></select>
     <img id="uPic" alt="" referrerpolicy="no-referrer">
     <div><div class="nm" id="uName"></div><div class="rl" id="uRole"></div></div>
-    <button class="btn ghost sm" id="signout">Sign out</button>
+    <button class="btn sm" id="signout">Sign out</button>
   </div>
 </div></header>
 
@@ -120,10 +127,10 @@ footer{color:var(--muted);font-size:13px;padding:30px 0;text-align:center}
     </div>
     <div class="signin-card">
       <h3>Sign in</h3>
-      <p>Use your J.N.N Google account. What you see depends on your role: faculty, HoD, Principal or administrator.</p>
+      <p>Use your college Google account: @jnn.edu.in, @jnncollege.edu.in or @kjnec.in. First time here? Sign in and fill in a short registration form.</p>
       <div id="gbtn"></div>
       <div id="signinErr" class="msg err"></div>
-      <div class="note">Only college Google accounts can sign in. The site never sees your password.</div>
+      <div class="note">The site never sees your password. For safety you are signed out after 5 minutes without activity.</div>
     </div>
   </div></section>
   <div class="logos"><div class="wrap">
@@ -140,6 +147,7 @@ footer{color:var(--muted);font-size:13px;padding:30px 0;text-align:center}
       <div class="feature"><div class="ic">3</div><h4>Follow up where needed</h4><p>Reminders go out at 5 pm and 8 pm. HoDs record follow-ups, Principals see HoD actions, the management sees everything.</p></div>
     </div>
   </div></section>
+  <section class="section" style="padding-top:0"><div class="wrap"><h2>Latest from our colleges</h2><p class="lead">Straight from the official Instagram pages.</p><div class="feeds" id="landFeeds"></div></div></section>
   <section class="section" style="padding-top:0"><div class="wrap">
     <div class="grid4">
       <div class="feature"><h4>Faculty</h4><p>Today's creative, personal share link, proof upload and own progress.</p></div>
@@ -159,6 +167,7 @@ footer{color:var(--muted);font-size:13px;padding:30px 0;text-align:center}
 
 <footer><div class="wrap">J.N.N Group of Institutions · Alamelu Ammaal Educational Trust · Faculty Outreach Tracker</div></footer>
 <div class="toast" id="toast"></div>
+<div class="idle" id="idle" hidden><span>No activity. Signing out in <b id="idleN">60</b> seconds.</span><button class="btn gold sm" id="idleStay">Stay signed in</button></div>
 
 <script>
 const API = "https://script.google.com/macros/s/AKfycbyDBdJvn5IfEupdVEo3xqrDLMFvLoUlhy3HYcjs8jsjGgNKbP7ZZG0pQ12Ssz7I3psOew/exec";
@@ -182,7 +191,7 @@ document.querySelectorAll("img[data-logo]").forEach(i => i.src = LOGO[i.dataset.
 async function api(op, data = {}) {
   const r = await fetch(API, {method:"POST", body: JSON.stringify(Object.assign({op, idToken: TOKEN, as: AS}, data))});
   const j = await r.json();
-  if (j.error) { if (/sign in/i.test(j.error)) signOut(true); throw new Error(j.error); }
+  if (j.error) { if (/^(sign-in expired|please sign in|sign-in not accepted)/.test(j.error)) signOut("Your sign-in expired. Please sign in again."); throw new Error(j.error); }
   return j;
 }
 function toast(t){ const el=$("#toast"); el.textContent=t; el.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>el.style.display="none",3200); }
@@ -192,30 +201,49 @@ async function initSignIn() {
   let cfg = {};
   try { cfg = await fetch(API + "?action=config").then(r => r.json()); } catch (e) {}
   INST = cfg.institutions || {};
+  const last = Number(sessionStorage.getItem("jnn_seen") || 0);
+  if (last && Date.now() - last >= IDLE) { sessionStorage.removeItem("jnn_tok"); sessionStorage.removeItem("jnn_seen"); $("#signinErr").textContent = "You were signed out after 5 minutes without activity."; }
   const saved = sessionStorage.getItem("jnn_tok");
-  if (saved && JSON.parse(atob(saved.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).exp * 1000 > Date.now() + 60000) { TOKEN = saved; return start(); }
+  if (saved && JSON.parse(atob(saved.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).exp * 1000 > Date.now() + 60000) { TOKEN = saved; touch(true); return start(); }
   if (!cfg.clientId) { $("#signinErr").textContent = "Google sign-in is being set up. Please try again later."; return; }
   const ready = () => {
-    google.accounts.id.initialize({client_id: cfg.clientId, callback: onCred, hd: "jnn.edu.in", ux_mode: "popup", auto_select: false});
+    google.accounts.id.initialize({client_id: cfg.clientId, callback: onCred, ux_mode: "popup", auto_select: false});
     google.accounts.id.renderButton($("#gbtn"), {theme:"outline", size:"large", text:"signin_with", shape:"pill", width: 300});
   };
   if (window.google && google.accounts) ready(); else window.addEventListener("load", ready);
 }
-function onCred(resp) { TOKEN = resp.credential; sessionStorage.setItem("jnn_tok", TOKEN); start(); }
-function signOut(expired) {
-  sessionStorage.removeItem("jnn_tok"); TOKEN = null; ME = null;
+function onCred(resp) { $("#signinErr").textContent = ""; touch(true); TOKEN = resp.credential; sessionStorage.setItem("jnn_tok", TOKEN); start(); }
+function signOut(why) {
+  sessionStorage.removeItem("jnn_tok"); sessionStorage.removeItem("jnn_seen"); TOKEN = null; ME = null; DASH = null;
   if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+  $("#view").innerHTML = ""; $("#tabs").innerHTML = ""; $("#idle").hidden = true;   // nothing stays on screen
   $("#app").hidden = true; $("#userbox").hidden = true; $("#landing").hidden = false;
-  if (expired) $("#signinErr").textContent = "Your sign-in expired. Please sign in again.";
+  $("#signinErr").textContent = why || "You are signed out."; window.scrollTo(0, 0);
   initSignIn();
 }
-$("#signout").onclick = () => signOut(false);
+$("#signout").onclick = () => signOut();
+
+/* ---------- signed out after 5 minutes without activity ---------- */
+const IDLE = 5 * 60e3, WARN = 60e3;
+let SEEN = Date.now();
+function touch(force) { const n = Date.now(); if (!force && (!TOKEN || n - SEEN >= IDLE)) return; if (force || n - SEEN > 2000) { SEEN = n; try { sessionStorage.setItem("jnn_seen", n); } catch (e) {} } $("#idle").hidden = true; }
+function idleCheck() {
+  if (!TOKEN) return;
+  const left = IDLE - (Date.now() - SEEN);
+  if (left <= 0) return signOut("You were signed out after 5 minutes without activity.");
+  $("#idle").hidden = left > WARN; $("#idleN").textContent = Math.ceil(left / 1000);
+}
+["pointerdown","keydown","wheel","touchstart","input"].forEach(e => addEventListener(e, ev => { if (!(ev.target.closest && ev.target.closest("#idle"))) touch(); }, {passive: true, capture: true}));
+addEventListener("visibilitychange", idleCheck); addEventListener("focus", idleCheck); setInterval(idleCheck, 1000);
+$("#idleStay").onclick = () => touch(true);
 
 async function start() {
   $("#landing").hidden = true; $("#app").hidden = false;
   $("#view").innerHTML = `<div class="loading"><div class="spin"></div>Signing you in…</div>`;
-  try { ME = (await api("me")).me; }
-  catch (e) { $("#landing").hidden = false; $("#app").hidden = true; $("#signinErr").textContent = e.message; sessionStorage.removeItem("jnn_tok"); return; }
+  let who;
+  try { who = await api("me"); ME = who.me; if (who.institutions) INST = who.institutions; }
+  catch (e) { TOKEN = null; $("#userbox").hidden = true; $("#landing").hidden = false; $("#app").hidden = true; $("#signinErr").textContent = e.message; sessionStorage.removeItem("jnn_tok"); return; }
+  if (!ME) return registerView(who);
   const order = ["admin","principal","hod","faculty"];
   ME.roles.sort((a,b) => order.indexOf(a.role) - order.indexOf(b.role));
   AS = ME.roles[0].role;
@@ -226,28 +254,32 @@ async function start() {
 }
 function route() {
   $("#uRole").textContent = ROLE[AS];
-  const tabs = AS === "faculty" ? [["home","My tasks"]]
-    : AS === "admin" ? [["overview","Overview"],["faculty","Faculty"],["actions","Follow-ups"],["verify","Check proofs"],["creatives","Creatives"],["people","Accounts"]]
-    : AS === "principal" ? [["overview","Overview"],["faculty","Faculty"],["hods","HoDs"],["actions","Follow-ups"]]
-    : [["overview","Overview"],["faculty","Faculty"],["actions","My follow-ups"]];
+  const tabs = AS === "faculty" ? [["home","My tasks"],["feed","College pages"]]
+    : AS === "admin" ? [["overview","Overview"],["faculty","Faculty"],["whatsapp","WhatsApp"],["linkedin","LinkedIn"],["feed","College pages"],["actions","Follow-ups"],["verify","Check proofs"],["creatives","Creatives"],["people","People"],["emails","Emails"]]
+    : AS === "principal" ? [["overview","Overview"],["faculty","Faculty"],["whatsapp","WhatsApp"],["linkedin","LinkedIn"],["hods","HoDs"],["actions","Follow-ups"],["feed","College pages"]]
+    : [["overview","Overview"],["faculty","Faculty"],["whatsapp","WhatsApp"],["linkedin","LinkedIn"],["actions","My follow-ups"],["feed","College pages"]];
   $("#tabs").innerHTML = tabs.map(([k,l]) => `<button data-k="${k}">${l}</button>`).join("");
   $("#tabs").querySelectorAll("button").forEach(b => b.onclick = () => show(b.dataset.k));
   DASH = null; show(tabs[0][0]);
+  if (AS === "admin") loadDash().then(() => { const n = (DASH && DASH.registrations || []).length, b = document.querySelector("#tabs button[data-k=people]"); if (n && b) b.textContent = `People (${n} new)`; }).catch(() => {});
 }
 async function show(k) {
   TAB = k; $("#tabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.k === k));
   $("#view").innerHTML = `<div class="loading"><div class="spin"></div>Loading…</div>`;
   try {
+    if (k === "feed") return await feedView();
     if (AS === "faculty") return await facultyHome();
     await loadDash();
-    ({overview, faculty: facultyView, actions: actionsView, verify: verifyView, creatives: creativesView, people: peopleView, hods: hodsView})[k]();
+    await ({overview, whatsapp: whatsappView, linkedin: linkedinView, emails: emailsView, faculty: facultyView, actions: actionsView, verify: verifyView, creatives: creativesView, people: peopleView, hods: hodsView})[k]();
   } catch (e) { $("#view").innerHTML = `<div class="card"><p class="err">${esc(e.message)}</p></div>`; }
 }
 
 /* ---------- faculty ---------- */
 async function facultyHome() {
   const d = await api("faculty_home");
-  if (!d.creatives.length) { $("#view").innerHTML = `<div class="card empty">No creative has been released in the last two weeks. You'll see the next one here.</div>`; return; }
+  const pr = d.profile || {}, mine = `<div class="card"><h3>My details</h3><div class="sub">Your code: ${esc(d.code)}</div><div class="row"><input class="ctl" id="myPh" placeholder="Mobile number" value="${esc(pr.phone)}" style="width:190px"><input class="ctl" id="myLi" placeholder="https://www.linkedin.com/in/your-name" value="${esc(pr.linkedin)}" style="flex:1;min-width:220px"><button class="btn ghost" id="mySave">Save</button></div><div class="msg" id="myMsg"></div></div>`;
+  const bindMine = () => $("#mySave").onclick = async () => { const m = $("#myMsg"); m.className = "msg"; m.textContent = "Saving…"; try { await api("save_profile", {phone: $("#myPh").value, linkedin: $("#myLi").value}); m.className = "msg okm"; m.textContent = "Saved."; } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
+  if (!d.creatives.length) { $("#view").innerHTML = `<div class="card empty">No creative has been released in the last two weeks. You'll see the next one here.</div>` + mine; bindMine(); return; }
   const today = d.creatives[0];
   const chip = s => s ? `<span class="chip ${esc(s)}">${esc(s === "submitted" ? "Waiting for PR desk" : s[0].toUpperCase() + s.slice(1))}</span>` : `<span class="chip missing">Not yet</span>`;
   const waText = encodeURIComponent(`${today.title}\n${today.share_link}`);
@@ -279,7 +311,8 @@ async function facultyHome() {
     </div><div class="msg" id="proofMsg"></div>
   </div>
   <div class="card"><h3>Last two weeks</h3><table><tr><th>Date</th><th>Creative</th><th>LinkedIn</th><th class="n">WhatsApp clicks</th><th>Status</th></tr>
-    ${d.creatives.map(c => `<tr><td>${esc(c.date)}</td><td>${esc(c.title)}</td><td>${chip(c.linkedin)}</td><td class="n">${c.clicks}</td><td>${chip(c.wa_status)}</td></tr>`).join("")}</table></div>`;
+    ${d.creatives.map(c => `<tr><td>${esc(c.date)}</td><td>${esc(c.title)}</td><td>${chip(c.linkedin)}</td><td class="n">${c.clicks}</td><td>${chip(c.wa_status)}</td></tr>`).join("")}</table></div>` + mine;
+  bindMine();
   $("#copyLink").onclick = () => { navigator.clipboard.writeText(today.share_link); toast("Link copied"); };
   let shot = null;
   $("#shot").onchange = async e => { const f = e.target.files[0]; if (!f) return; shot = await shrink(f); $("#drop").classList.add("has"); $("#dropTxt").textContent = "✓ " + f.name; };
@@ -300,7 +333,8 @@ function shrink(file) {
 
 /* ---------- dashboards ---------- */
 let DASH = null;
-async function loadDash(force) { if (!DASH || force) DASH = await api("dashboard"); }
+let dashJob = null;
+async function loadDash(force) { if (DASH && !force) return; if (!dashJob) dashJob = api("dashboard").finally(() => dashJob = null); DASH = await dashJob; }
 const facBy = () => Object.fromEntries(DASH.faculty.map(f => [f.code, f]));
 function rowsJoined() { const F = facBy(); return DASH.rows.map(r => Object.assign({}, F[r.code] || {}, r)); }
 function liActivity(u) { if (!u) return ""; const base = u.replace(/\/+$/,"").split("?")[0]; return base.includes("/in/") ? base + "/recent-activity/all/" : base; }
@@ -362,7 +396,7 @@ function facultyView() {
   $("#view").innerHTML = `<div class="card"><div class="row" style="margin-bottom:12px">
     <input class="ctl" id="fq" placeholder="Search name or code" style="flex:1;min-width:200px"><select class="ctl" id="fd"><option value="">All departments</option>${depts.map(d=>`<option>${esc(d)}</option>`).join("")}</select>
     <select class="ctl" id="fr"><option value="">All results</option>${Object.entries(RES).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></div><div id="ft"></div>
-    <p class="muted small">"Check activity" opens the faculty member's LinkedIn posts and comments in a new tab. LinkedIn does not allow automatic reading of profiles, so this check is done by a person.</p></div>`;
+    <p class="muted small">"Check activity" opens the faculty member's LinkedIn posts and comments in a new tab. LinkedIn does not allow automatic reading of profiles, so a person looks and records it in the LinkedIn tab.</p></div>`;
   const draw = () => { const q = $("#fq").value.toLowerCase(), d = $("#fd").value, r = $("#fr").value;
     const list = DASH.faculty.filter(f => (!q || (f.name+f.code).toLowerCase().includes(q)) && (!d || f.dept === d) && (!r || (res[f.code]||{}).result === r));
     $("#ft").innerHTML = list.length ? `<table><tr><th>Code</th><th>Name</th><th>Dept</th>${AS!=="hod"?"<th>Institution</th>":""}<th>Latest result</th><th>Pending</th><th class="n">Clicks</th><th>LinkedIn</th></tr>
@@ -414,18 +448,107 @@ function creativesView() {
       toast("Creative released"); await loadDash(true); creativesView(); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
 }
 function peopleView() {
-  const U = DASH.users || [];
-  $("#view").innerHTML = `<div class="card"><h3>Add or update an account</h3><div class="sub">Administrators, Principals and HoDs. Faculty are added in the faculty tab of the Google Sheet, with their college email and LinkedIn profile link.</div>
+  const U = DASH.users || [], R = DASH.registrations || [];
+  $("#view").innerHTML = `<div class="card"><h3>New registrations</h3><div class="sub">Approve only people you know. Check the role before approving a HoD or Principal.</div>
+    ${R.length ? `<div class="scroll"><table><tr><th><input type="checkbox" id="rAll" aria-label="Select all"></th><th>Name</th><th>Role</th><th>College</th><th>Department</th><th>Mobile</th><th>LinkedIn</th></tr>${R.map(x => `<tr><td><input type="checkbox" class="rc" value="${x.row}" aria-label="Select ${esc(x.name)}"></td><td><b>${esc(x.name)}</b><div class="muted small">${esc(x.email)}</div></td><td>${x.role === "faculty" ? "Faculty" : `<span class="chip submitted">${esc(ROLE[x.role]||x.role)}</span>`}</td><td class="small">${esc(INST[x.institution]||x.institution)}</td><td>${esc(x.dept)}</td><td>${esc(x.phone)}</td><td><a href="${esc(x.linkedin)}" target="_blank" rel="noopener">Profile ↗</a></td></tr>`).join("")}</table></div>
+    <div class="row" style="margin-top:12px"><button class="btn ok" id="rYes">Approve selected</button><button class="btn ghost" id="rNo">Decline selected</button><span class="msg" id="rMsg"></span></div>` : `<div class="empty">No registrations are waiting.</div>`}</div>
+    <div class="card"><h3>Add or update an account</h3><div class="sub">Everyone can register on their own after Google sign-in, and you approve them above. Use this form to add a Principal, HoD or administrator directly.</div>
     <div class="row"><input class="ctl" id="uEmail" placeholder="name@jnn.edu.in" style="width:230px"><input class="ctl" id="uNm" placeholder="Full name" style="width:200px">
     <select class="ctl" id="uRl"><option value="hod">HoD</option><option value="principal">Principal</option><option value="admin">Administrator</option></select>
     <select class="ctl" id="uIn">${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}<option value="ALL">All institutions</option></select>
     <input class="ctl" id="uDp" placeholder="Departments (HoD), e.g. MBA or CSE,IT" style="width:230px"><button class="btn" id="uAdd">Save</button></div><div class="msg" id="uMsg"></div></div>
     <div class="card"><h3>Accounts</h3>${U.length ? `<table><tr><th>Name</th><th>Email</th><th>Role</th><th>Institution</th><th>Departments</th></tr>${U.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc(ROLE[String(u.role).toLowerCase()]||u.role)}</td><td>${esc(INST[u.institution]||u.institution)}</td><td>${esc(u.depts)}</td></tr>`).join("")}</table>` : `<div class="empty">No accounts yet.</div>`}
     <p class="muted small">vc@jnn.edu.in and research@jnn.edu.in are administrators by default.</p></div>`;
+  if (R.length) {
+    $("#rAll").onchange = e => document.querySelectorAll(".rc").forEach(c => c.checked = e.target.checked);
+    const go = async decision => { const rows = [...document.querySelectorAll(".rc:checked")].map(c => c.value), m = $("#rMsg"); if (!rows.length) { m.textContent = "Select at least one person."; return; } m.textContent = "Saving…"; $("#rYes").disabled = $("#rNo").disabled = true;
+      try { const x = await api("decide_registrations", {rows, decision}); toast(`${x.count} ${decision === "approve" ? "approved" : "declined"}`); await loadDash(true); peopleView(); const t = document.querySelector("#tabs button[data-k=people]"); if (t) t.textContent = "People"; } catch (e) { m.textContent = e.message; $("#rYes").disabled = $("#rNo").disabled = false; } };
+    $("#rYes").onclick = () => go("approve"); $("#rNo").onclick = () => go("decline");
+  }
   $("#uAdd").onclick = async () => { const m = $("#uMsg"); m.className = "msg"; m.textContent = "Saving…";
     try { await api("save_user", {email: $("#uEmail").value, name: $("#uNm").value, role: $("#uRl").value, institution: $("#uIn").value, depts: $("#uDp").value}); toast("Account saved"); await loadDash(true); peopleView(); }
     catch (e) { m.className = "msg err"; m.textContent = e.message; } };
 }
+
+/* ---------- registration after the first Google sign-in ---------- */
+function registerView(w) {
+  $("#userbox").hidden = false; $("#roleSel").hidden = true; $("#uPic").hidden = true; $("#uName").textContent = w.name || w.email; $("#uRole").textContent = "Not registered yet"; $("#tabs").innerHTML = "";
+  const g = w.registration;
+  if (g && g.status === "pending") { $("#view").innerHTML = `<div class="card reg"><h3>Your registration is waiting for approval</h3><p>${esc(w.email)} registered as ${esc(ROLE[g.role]||g.role)}, ${esc(INST[g.institution]||g.institution)}. The administrator will approve it. Then sign in again to start.</p><button class="btn ghost" id="again">Check again</button></div>`; $("#again").onclick = start; return; }
+  $("#view").innerHTML = `<div class="card reg"><h3>Register</h3><div class="sub">Signed in as ${esc(w.email)}. This is needed only once.</div>${g && g.status === "declined" ? `<p class="err small">Your earlier registration was not approved. Please check your details and send it again.</p>` : ""}
+    <label>Full name<input class="ctl" id="gN" value="${esc(w.name)}" autocomplete="name"></label>
+    <div class="two"><label>I am<select class="ctl" id="gR"><option value="faculty">Faculty</option><option value="hod">HoD</option><option value="principal">Principal</option></select></label>
+    <label>College<select class="ctl" id="gI"><option value="">Choose</option>${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></label>
+    <label id="gDL">Department<input class="ctl" id="gD" list="gDs" placeholder="e.g. MBA, CSE, BCom"><datalist id="gDs">${(w.depts||[]).map(d => `<option value="${esc(d)}">`).join("")}</datalist></label>
+    <label>Mobile number (WhatsApp)<input class="ctl" id="gP" inputmode="tel" autocomplete="tel" placeholder="10 digits"></label></div>
+    <label>LinkedIn profile link<input class="ctl" id="gL" inputmode="url" placeholder="https://www.linkedin.com/in/your-name"></label>
+    <p class="muted small">Your number and LinkedIn link are seen by the administrator. Your HoD and Principal can open your LinkedIn link to check outreach activity.</p>
+    <button class="btn" id="gGo">Send registration</button><div class="msg" id="gM"></div></div>`;
+  const dom = String(w.email).split("@")[1]; $("#gI").value = {"jnncollege.edu.in":"JNNCAS","kjnec.in":"KJNEC","jnn.edu.in":"JNNIE"}[dom] || "";
+  $("#gR").onchange = () => $("#gDL").hidden = $("#gR").value === "principal";
+  $("#gGo").onclick = async () => { const m = $("#gM"); m.className = "msg"; m.textContent = "Sending…"; $("#gGo").disabled = true;
+    try { await api("register", {name: $("#gN").value, role: $("#gR").value, institution: $("#gI").value, dept: $("#gD").value, phone: $("#gP").value, linkedin: $("#gL").value}); start(); }
+    catch (e) { m.className = "msg err"; m.textContent = e.message; $("#gGo").disabled = false; } };
+}
+
+/* ---------- college pages ---------- */
+const IG = {JNNIE:"jnninstitute", JNNCAS:"jnncollege"}, IGN = {JNNIE:"J.N.N Institute of Engineering", JNNCAS:"J.N.N College of Arts and Science"};
+const PF = {instagram:"Instagram",linkedin:"LinkedIn",x:"X",youtube:"YouTube",facebook:"Facebook"};
+function igCards(pages) {
+  return Object.entries(IG).map(([k,u]) => { const p = (pages||[]).find(x => x.institution === k) || {};
+    return `<div class="card"><h3>${IGN[k]}</h3><iframe loading="lazy" src="https://www.instagram.com/${u}/embed/" title="Instagram posts of ${IGN[k]}" referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="row" style="margin-top:10px">${["instagram","linkedin","x","youtube"].filter(q => p[q] || q === "instagram").map(q => `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(p[q] || "https://www.instagram.com/" + u + "/")}">${PF[q]} ↗</a>`).join("")}</div></div>`; }).join("");
+}
+$("#landFeeds").innerHTML = igCards();
+async function feedView() {
+  const d = await api("feed"), vids = d.items.filter(x => x.platform === "youtube" && /[?&]v=([\w-]+)/.test(x.url)).slice(0, 8), rest = d.items.filter(x => !vids.includes(x));
+  $("#view").innerHTML = `<div class="feeds" style="margin-bottom:18px">${igCards(d.pages)}</div>
+    ${AS === "admin" ? `<div class="card"><h3>Add today's posts for the feed and the daily email</h3><div class="sub">Paste links of LinkedIn, X, Instagram or Facebook posts, one per line. YouTube videos are added automatically.</div><textarea class="ctl" id="pL" placeholder="https://www.linkedin.com/posts/…"></textarea><div class="row" style="margin-top:10px"><select class="ctl" id="pI">${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select><input class="ctl" id="pC" placeholder="Short title, e.g. Christmas celebrations" style="flex:1;min-width:200px"><button class="btn" id="pGo">Add posts</button></div><div class="msg" id="pM"></div></div>` : ""}
+    <div class="card"><h3>Posts to like, comment on and share</h3>${rest.length ? `<div class="scroll"><table><tr><th>Date</th><th>College</th><th>Page</th><th>Post</th></tr>${rest.map(x => `<tr><td>${esc(x.date)}</td><td class="small">${esc(INST[x.institution]||x.institution)}</td><td>${esc(PF[x.platform]||x.platform)}</td><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.caption || "Open post")} ↗</a></td></tr>`).join("")}</table></div>` : `<div class="empty">No posts added in the last 30 days.</div>`}</div>
+    ${vids.length ? `<div class="card"><h3>Latest YouTube videos</h3><div class="vids">${vids.map(v => `<a class="vid" href="${esc(v.url)}" target="_blank" rel="noopener"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${v.url.match(/[?&]v=([\w-]+)/)[1]}/mqdefault.jpg"><div><b>${esc(v.caption)}</b><div class="muted small">${esc(INST[v.institution]||"")} · ${esc(v.date)}</div></div></a>`).join("")}</div></div>` : ""}`;
+  if ($("#pGo")) $("#pGo").onclick = async () => { const m = $("#pM"); m.className = "msg"; m.textContent = "Saving…"; try { const x = await api("add_posts", {links: $("#pL").value, institution: $("#pI").value, caption: $("#pC").value}); toast(`${x.added} added${x.skipped ? `, ${x.skipped} not accepted` : ""}`); feedView(); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
+}
+
+/* ---------- WhatsApp and LinkedIn activity ---------- */
+const lines = d => { const F = facBy(); return d.rows.map(x => Object.assign({}, F[x.code] || {}, x)).sort((a,b) => String(a.dept).localeCompare(b.dept) || String(a.name).localeCompare(b.name)); };
+async function whatsappView() {
+  const L = lines(await api("activity")), sum = k => L.reduce((a,x) => a + x[k], 0);
+  $("#view").innerHTML = `<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div class="kpi hl"><b>${sum("clicks7")}</b><span>Share-link clicks, 7 days</span></div><div class="kpi"><b>${L.filter(x => x.clicks7).length} / ${L.length}</b><span>Faculty who shared, 7 days</span></div><div class="kpi"><b>${sum("status7")}</b><span>Accepted Status screenshots, 7 days</span></div></div>
+    <div class="card"><h3>WhatsApp sharing</h3><div class="sub">Shares are counted when someone opens the faculty member's personal link. Status is checked from the screenshot.</div>${L.length ? `<div class="scroll"><table><tr><th>Faculty</th><th>Dept</th><th class="n">Clicks 7 days</th><th class="n">Clicks 30 days</th><th class="n">Status 7 days</th><th class="n">Status 30 days</th><th>Latest screenshots</th></tr>${L.map(x => `<tr><td><b>${esc(x.name)}</b><div class="muted small">${esc(x.code)}</div></td><td>${esc(x.dept)}</td><td class="n">${x.clicks7}</td><td class="n">${x.clicks30}</td><td class="n">${x.status7}</td><td class="n">${x.status30}</td><td class="small">${x.shots.length ? x.shots.slice(0,3).map(s => /^https:/.test(s.url) && AS === "admin" ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.date)} ↗</a> <span class="chip ${esc(s.status)}">${esc(s.status)}</span>` : `${esc(s.date)} <span class="chip ${esc(s.status)}">${esc(s.status)}</span>`).join("<br>") : `<span class="muted">None</span>`}</td></tr>`).join("")}</table></div>` : `<div class="empty">No faculty yet.</div>`}</div>`;
+}
+const words = s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\b(dr|mr|mrs|ms|prof|er|phd|mba|mtech)\b\.?/g, " ").replace(/[^a-z\s]/g, " ").split(/\s+/).filter(w => w.length > 2);
+/** Finds faculty in a pasted list of names. "sure" = every part of the name is on one line and nobody else fits that line. */
+function matchNames(text, faculty) {
+  const L = String(text).split(/\n+/).map(words).filter(w => w.length), sure = {}, maybe = {};
+  L.forEach(w => { const fit = faculty.filter(f => { const n = words(f.name); return n.length && n.every(x => w.includes(x)); });
+    if (fit.length === 1 && w.length <= 12) (words(fit[0].name).length > 1 || w.length === 1 ? sure : maybe)[fit[0].code] = 1; else fit.forEach(f => maybe[f.code] = 1); });
+  return {sure: Object.keys(sure), maybe: Object.keys(maybe).filter(c => !sure[c])};
+}
+async function linkedinView() {
+  const L = lines(await api("activity")), C = DASH.creatives || [];
+  $("#view").innerHTML = `${AS === "admin" ? `<div class="card"><h3>Who liked, commented or reposted?</h3><div class="sub">Open the college post on LinkedIn, click the number of reactions, comments or reposts, copy the list of names and paste it here. The website finds your faculty in it.</div>
+      <div class="row"><select class="ctl" id="mC">${C.map(c => `<option value="${esc(c.creative_id)}">${esc(c.date)} · ${esc(c.title)}</option>`).join("")}</select><select class="ctl" id="mK"><option value="reaction">Reactions (likes)</option><option value="comment">Comments</option><option value="repost">Reposts</option></select></div>
+      <textarea class="ctl" id="mT" style="margin-top:10px" placeholder="Paste the names here"></textarea><div class="row" style="margin-top:10px"><button class="btn" id="mGo"${C.length ? "" : " disabled"}>Find our faculty</button><span class="small muted">${C.length ? "A comment or repost completes the LinkedIn task. A like is only recorded." : "Release a creative first."}</span></div><div id="mR"></div></div>` : ""}
+    <div class="card"><h3>LinkedIn activity</h3><div class="sub">"Check activity" opens the person's posts, comments and reactions on LinkedIn. Enter how many outreach posts and comments you saw.</div>${L.length ? `<div class="scroll"><table><tr><th>Faculty</th><th>Dept</th><th class="n">Confirmed 7 days</th><th class="n">Confirmed 30 days</th><th class="n">Likes 30 days</th><th>Last profile check</th><th>Profile</th><th>Record</th></tr>${L.map(x => `<tr><td><b>${esc(x.name)}</b><div class="muted small">${esc(x.code)}</div></td><td>${esc(x.dept)}</td><td class="n">${x.li7}</td><td class="n">${x.li30}</td><td class="n">${x.react30}</td><td class="small">${x.seen ? `${esc(x.count)} seen<div class="muted">${esc(x.seen)}</div>` : `<span class="muted">Not checked</span>`}</td><td>${x.linkedin ? `<a href="${esc(liActivity(x.linkedin))}" target="_blank" rel="noopener">Check activity ↗</a>` : `<span class="muted small">Not given</span>`}</td><td><div class="row" style="flex-wrap:nowrap"><input class="ctl pc" type="number" min="0" max="500" style="width:70px;padding:5px 8px" aria-label="Number seen for ${esc(x.name)}"><button class="btn ghost sm ps" data-c="${esc(x.code)}">Save</button></div></td></tr>`).join("")}</table></div>` : `<div class="empty">No faculty yet.</div>`}</div>`;
+  document.querySelectorAll(".ps").forEach(b => b.onclick = async () => { const i = b.previousElementSibling; if (i.value === "") { toast("Enter a number"); return; } b.disabled = true; try { await api("li_profile", {code: b.dataset.c, count: Number(i.value)}); toast("Saved"); linkedinView(); } catch (e) { toast(e.message); b.disabled = false; } });
+  if ($("#mGo")) $("#mGo").onclick = () => {
+    const F = facBy(), m = matchNames($("#mT").value, DASH.faculty), box = (c, on) => `<label style="display:block;padding:4px 0"><input type="checkbox" class="mx" value="${esc(c)}"${on ? " checked" : ""}> ${esc(F[c].name)} <span class="muted small">${esc(c)}, ${esc(F[c].dept)}${on ? "" : " · please check, the name is not certain"}</span></label>`;
+    $("#mR").innerHTML = m.sure.length + m.maybe.length ? `<div style="margin-top:12px"><b>${m.sure.length} found</b>${m.maybe.length ? `, ${m.maybe.length} to check` : ""}${m.sure.map(c => box(c, true)).join("")}${m.maybe.map(c => box(c, false)).join("")}<button class="btn ok" id="mS" style="margin-top:8px">Save ticked names</button><div class="msg" id="mM"></div></div>` : `<p class="muted">None of your faculty were found in this list.</p>`;
+    if ($("#mS")) $("#mS").onclick = async () => { const codes = [...document.querySelectorAll(".mx:checked")].map(x => x.value); if (!codes.length) { $("#mM").textContent = "Tick at least one name."; return; } $("#mS").disabled = true; try { const x = await api("li_match", {creative_id: $("#mC").value, kind: $("#mK").value, codes}); toast(`${x.count} saved`); DASH = null; await loadDash(); linkedinView(); } catch (e) { $("#mM").className = "msg err"; $("#mM").textContent = e.message; $("#mS").disabled = false; } };
+  };
+}
+
+/* ---------- emails ---------- */
+async function emailsView() {
+  const d = await api("email_info");
+  $("#view").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Daily emails are ${d.on ? "ON" : "OFF"}</h3><button class="btn ${d.on ? "bad" : "ok"}" id="eS">${d.on ? "Turn off" : "Turn on for everyone"}</button></div>
+    <p>Sent from research@jnn.edu.in to ${d.recipients} registered ${d.recipients === 1 ? "person" : "people"}, Monday to Saturday.</p>
+    <table><tr><th>Time</th><th>Email</th><th>Who gets it</th></tr><tr><td>About 10 am</td><td>New college posts and the day's creative</td><td>Everyone registered</td></tr><tr><td>About 5 pm</td><td>Reminder of pending tasks</td><td>Faculty with something pending</td></tr><tr><td>About 8 pm</td><td>Final reminder</td><td>Faculty with something pending</td></tr><tr><td>About 8 am</td><td>Report on the last working day</td><td>HoDs, Principals and administrators</td></tr></table>
+    <div class="row" style="margin-top:14px"><button class="btn ghost" id="eT">Send a test to me only</button><span class="small muted">${d.left} emails can still be sent today.${d.timers < 4 ? " The daily timers are not set up yet." : ""}</span></div><div class="msg" id="eM"></div></div>`;
+  const run = async (op, data, ok) => { const m = $("#eM"); m.className = "msg"; m.textContent = "Please wait…"; try { await api(op, data); toast(ok); emailsView(); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
+  $("#eT").onclick = () => run("email_test", {}, "Test sent. Check your inbox.");
+  $("#eS").onclick = () => run("email_switch", {on: !d.on}, d.on ? "Emails turned off" : "Emails turned on");
+}
+
 initSignIn();
 </script>
 </body>
