@@ -26,7 +26,8 @@
  * Script properties:
  *   API_TOKEN         long random string; also GitHub secret SHEET_API_TOKEN (used by the daily checker)
  *   GOOGLE_CLIENT_ID  OAuth web client ID of the website (Google Cloud > APIs & Services > Credentials)
- *   ALLOWED_DOMAINS   e.g. jnn.edu.in,jnncollege.edu.in  (only these Google accounts may sign in)
+ *   ALLOWED_DOMAINS   default jnn.edu.in,jnncollege.edu.in,kjnec.in  (only these Google accounts may sign in)
+ *   EMAILS_ON         yes / no, set from the website (Emails tab)
  *   ADMIN_EMAILS      e.g. vc@jnn.edu.in,research@jnn.edu.in
  *   PROOF_FOLDER_ID   optional Drive folder for Status screenshots (created automatically if empty)
  *   SITE_URL          e.g. https://research274.github.io/jnn-outreach-tracker/
@@ -36,6 +37,19 @@ const TZ = 'Asia/Kolkata';
 // Public identifiers, not secrets. A script property with the same name overrides them.
 const CLIENT_ID = '543863986880-q787s4e572ppjlk75qqgq2140uhp54aj.apps.googleusercontent.com';
 const SITE = 'https://research274.github.io/jnn-outreach-tracker/';
+const DOMAINS = 'jnn.edu.in,jnncollege.edu.in,kjnec.in';
+/** Official college pages (from the two college websites). Arts and Science LinkedIn: add the link here once known, or in the PAGES_JNNCAS_LINKEDIN property. */
+const PAGES = [
+  { institution: 'JNNIE', instagram: 'https://www.instagram.com/jnninstitute/', linkedin: 'https://www.linkedin.com/school/jnninstitute/', x: 'https://x.com/jnninstitute', youtube: 'UCbzxebRE40qBNxoy9Z7e97Q' },
+  { institution: 'JNNCAS', instagram: 'https://www.instagram.com/jnncollege/', linkedin: '', x: 'https://x.com/jnncollege', youtube: 'UCg3Rt7HFXITERPCKBhEDeyA' }
+];
+const TASK_LABEL = { linkedin: 'LinkedIn repost or comment', wa_share: 'WhatsApp share', wa_status: 'WhatsApp Status' };
+/** Tabs the script makes by itself when first needed. */
+const NEW_TABS = {
+  registrations: ['timestamp', 'email', 'name', 'role', 'institution', 'dept', 'phone', 'linkedin', 'status', 'decided_by'],
+  posts: ['timestamp', 'date', 'institution', 'platform', 'url', 'caption', 'by'],
+  li_checks: ['timestamp', 'date', 'code', 'creative_id', 'kind', 'count', 'by']
+};
 const INSTITUTIONS = {
   JNNIE: 'J.N.N Institute of Engineering',
   JNNCAS: 'J.N.N College of Arts and Science',
@@ -61,7 +75,13 @@ function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
     if (body.action === 'append') { auth_(body.token); appendRows_(body.tab, body.rows || []); return json_({ ok: true }); }
-    const me = signedIn_(body.idToken);
+    const id = identity_(body.idToken);
+    if (body.op === 'me' || body.op === 'register') {
+      const known = whoIs_(id, true);
+      if (body.op === 'register') { if (known) throw new Error('You are already registered.'); return json_(register_(id, body)); }
+      if (!known) return json_({ me: null, institutions: INSTITUTIONS, email: id.email, name: id.name, registration: lastRegistration_(id.email), depts: deptList_() });
+    }
+    const me = whoIs_(id);
     const op = Object.prototype.hasOwnProperty.call(OPS, body.op) ? OPS[body.op] : null;
     if (!op) throw new Error('unknown request');
     return json_(op(me, body));
@@ -77,7 +97,7 @@ function auth_(token) {
 }
 
 /** Checks the Google ID token and works out who the person is and what they may do. */
-function signedIn_(idToken) {
+function identity_(idToken) {
   if (!idToken) throw new Error('please sign in');
   const cache = CacheService.getScriptCache();
   const key = 'tok_' + hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken));
@@ -96,12 +116,13 @@ function signedIn_(idToken) {
   }
   const email = String(info.email).toLowerCase();
   const domain = email.split('@')[1];
-  const allowed = list_(props.getProperty('ALLOWED_DOMAINS') || 'jnn.edu.in');
+  const allowed = list_(props.getProperty('ALLOWED_DOMAINS') || DOMAINS);
   if (allowed.indexOf(domain) < 0) throw new Error('Please sign in with your college Google account (' + allowed.join(' or ') + ').');
-  return whoIs_(email, info.name, info.picture);
+  return { email: email, name: info.name, picture: info.picture };
 }
 
-function whoIs_(email, gname, picture) {
+function whoIs_(id, quiet) {
+  const email = id.email, gname = id.name, picture = id.picture;
   const roles = [];
   const admins = list_(props.getProperty('ADMIN_EMAILS') || 'vc@jnn.edu.in,research@jnn.edu.in');
   let name = gname || email;
@@ -115,7 +136,7 @@ function whoIs_(email, gname, picture) {
   });
   const fac = readTab_('faculty').find(f => String(f.email).toLowerCase() === email);
   if (fac) { roles.push({ role: 'faculty', institution: fac.institution || '', depts: [fac.dept], code: fac.code }); name = fac.name || name; }
-  if (!roles.length) throw new Error('Your account (' + email + ') is not registered yet. Please ask the PR desk to add you.');
+  if (!roles.length) { if (quiet) return null; throw new Error('Your account (' + email + ') is not registered yet.'); }
   return { email: email, name: name, picture: picture || '', roles: roles };
 }
 
@@ -132,9 +153,210 @@ function canSeeFaculty_(r, f) {
   return false;
 }
 
+/* ------------------------------------------------------------------ registration */
+
+function lastRegistration_(email) {
+  const x = readTab_('registrations').filter(q => String(q.email).toLowerCase() === email).pop();
+  return x ? { status: x.status, role: x.role, dept: x.dept, institution: x.institution } : null;
+}
+function deptList_() { return [...new Set(readTab_('faculty').map(f => f.dept).filter(Boolean))].sort(); }
+function phone_(v) {
+  const d = String(v || '').replace(/\D/g, '');
+  if (d.length < 10 || d.length > 13) throw new Error('enter a mobile number with 10 digits');
+  return d.length === 10 ? '91' + d : d;
+}
+function profile_(v) {
+  let u = String(v || '').trim();
+  if (/^(www\.|[a-z]{2}\.)?linkedin\.com\//i.test(u)) u = 'https://' + u;
+  const m = u.match(/^https?:\/\/([a-z]{2,3}\.)?linkedin\.com\/in\/([^\/?#\s]+)/i);
+  if (!m) throw new Error('LinkedIn link must look like https://www.linkedin.com/in/your-name');
+  return 'https://www.linkedin.com/in/' + m[2] + '/';
+}
+
+/** A signed-in college account that is not in the sheet asks to be added. An administrator approves it. */
+function register_(id, b) {
+  const name = String(b.name || '').trim().slice(0, 80), dept = String(b.dept || '').trim().slice(0, 40), role = String(b.role || '');
+  if (name.length < 3) throw new Error('enter your full name');
+  if (['faculty', 'hod', 'principal'].indexOf(role) < 0) throw new Error('choose your role');
+  if (!Object.prototype.hasOwnProperty.call(INSTITUTIONS, String(b.institution))) throw new Error('choose your college');
+  if (role !== 'principal' && !dept) throw new Error('enter your department');
+  return locked_(() => {
+    const last = lastRegistration_(id.email);
+    if (last && last.status === 'pending') throw new Error('Your registration is already waiting for approval.');
+    appendRows_('registrations', [{ timestamp: now_(), email: id.email, name: name, role: role, institution: b.institution, dept: role === 'principal' ? '' : dept,
+      phone: phone_(b.phone), linkedin: profile_(b.linkedin), status: 'pending', decided_by: '' }]);
+    return { ok: true };
+  });
+}
+
+/** Next free faculty code for a department: MBA05, CSE01 ... (checked against every existing code) */
+function newCode_(dept, used) {
+  let p = String(dept).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
+  if (p.length < 2) p = 'FAC';
+  let n = 1, code;
+  do { code = p + ('0' + n++).slice(n > 100 ? -3 : -2); } while (used[code]);
+  used[code] = 1;
+  return code;
+}
+function setCells_(tab, row, values) {
+  const sh = sheet_(tab), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  Object.keys(values).forEach(k => { const c = head.indexOf(k); if (c >= 0) sh.getRange(row, c + 1).setValue(safe_(values[k])); });
+}
+function locked_(fn) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('busy, please try again in a moment');
+  try { return fn(); } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
+}
+
+/* ------------------------------------------------------------------ college pages feed */
+
+/** Latest videos of both YouTube channels (public feed, no key needed) plus the posts added by the PR desk. */
+function feed_() {
+  const cache = CacheService.getScriptCache();
+  let videos = cache.get('yt');
+  if (videos) videos = JSON.parse(videos);
+  else {
+    videos = [];
+    PAGES.forEach(p => {
+      try {
+        const r = UrlFetchApp.fetch('https://www.youtube.com/feeds/videos.xml?channel_id=' + p.youtube, { muteHttpExceptions: true });
+        if (r.getResponseCode() !== 200) return;
+        (r.getContentText().match(/<entry>[\s\S]*?<\/entry>/g) || []).slice(0, 6).forEach(e => {
+          const g = t => ((e.match(new RegExp('<' + t + '>([\\s\\S]*?)</' + t + '>')) || [])[1] || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+          const id = g('yt:videoId');
+          if (/^[\w-]{6,20}$/.test(id)) videos.push({ institution: p.institution, platform: 'youtube', url: 'https://www.youtube.com/watch?v=' + id, caption: g('title').slice(0, 160), date: Utilities.formatDate(new Date(g('published')), TZ, 'yyyy-MM-dd') });
+        });
+      } catch (err) { /* the feed still shows everything else */ }
+    });
+    if (videos.length) cache.put('yt', JSON.stringify(videos), 1800);
+  }
+  const since = day_(-30);
+  const added = readTab_('posts').filter(x => x.date >= since).map(x => ({ institution: x.institution, platform: x.platform, url: x.url, caption: x.caption, date: x.date }));
+  return added.concat(videos).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 60);
+}
+function pages_() {
+  return PAGES.map(p => ({ institution: p.institution, instagram: p.instagram, linkedin: p.linkedin || props.getProperty('PAGES_' + p.institution + '_LINKEDIN') || '', x: p.x, youtube: 'https://www.youtube.com/channel/' + p.youtube }));
+}
+function platform_(url) {
+  const m = String(url).match(/^https:\/\/(?:[a-z]{2,3}\.|www\.|m\.)?(instagram\.com|linkedin\.com|x\.com|twitter\.com|facebook\.com|youtube\.com|youtu\.be)\/\S+$/i);
+  return m ? { 'instagram.com': 'instagram', 'linkedin.com': 'linkedin', 'x.com': 'x', 'twitter.com': 'x', 'facebook.com': 'facebook', 'youtube.com': 'youtube', 'youtu.be': 'youtube' }[m[1].toLowerCase()] : '';
+}
+function day_(offset) { return Utilities.formatDate(new Date(Date.now() + (offset || 0) * 864e5), TZ, 'yyyy-MM-dd'); }
+
 /* ------------------------------------------------------------------ requests */
 
 const OPS = {
+  /** Faculty member updates own mobile number and LinkedIn profile link. */
+  save_profile: (me, b) => {
+    const r = me.roles.find(x => x.role === 'faculty');
+    if (!r) throw new Error('not registered as faculty');
+    const f = readTab_('faculty').find(x => x.code === r.code);
+    setCells_('faculty', f._row, { phone: phone_(b.phone), linkedin: profile_(b.linkedin) });
+    return { ok: true };
+  },
+
+  /** College pages: shown to everyone who is registered. */
+  feed: () => ({ pages: pages_(), items: feed_() }),
+
+  add_posts: (me, b) => {
+    requireAdmin_(me);
+    if (!Object.prototype.hasOwnProperty.call(INSTITUTIONS, String(b.institution))) throw new Error('choose the college');
+    const have = {}; readTab_('posts').forEach(x => have[x.url] = 1);
+    const rows = [], bad = [];
+    String(b.links || '').split(/\s+/).filter(Boolean).slice(0, 30).forEach(u => {
+      const pf = platform_(u);
+      if (!pf) bad.push(u); else if (!have[u]) { have[u] = 1; rows.push({ timestamp: now_(), date: day_(0), institution: b.institution, platform: pf, url: u, caption: String(b.caption || '').slice(0, 160), by: me.email }); }
+    });
+    if (!rows.length) throw new Error(bad.length ? 'these are not links from the college pages: ' + bad.slice(0, 2).join(' ') : 'nothing new to add');
+    appendRows_('posts', rows);
+    return { ok: true, added: rows.length, skipped: bad.length };
+  },
+
+  /** Admin approves or declines registrations. */
+  decide_registrations: (me, b) => {
+    requireAdmin_(me);
+    const want = {}; (b.rows || []).forEach(x => want[Number(x)] = 1);
+    const yes = b.decision === 'approve';
+    return locked_(() => {
+      const fac = readTab_('faculty'), used = {}, mails = {}; fac.forEach(f => { used[f.code] = 1; mails[String(f.email).toLowerCase()] = 1; });
+      const done = [];
+      readTab_('registrations').filter(x => want[x._row] && x.status === 'pending').forEach(x => {
+        const email = String(x.email).toLowerCase();
+        if (yes && x.role === 'faculty') {
+          if (!mails[email]) { const hod = readTab_('users').find(u => String(u.role).toLowerCase() === 'hod' && u.institution === x.institution && list_(u.depts, true).indexOf(x.dept) >= 0);
+            appendRows_('faculty', [{ code: newCode_(x.dept, used), name: x.name, dept: x.dept, email: email, phone: x.phone, linkedin: x.linkedin, hod_email: hod ? hod.email : '', institution: x.institution }]); mails[email] = 1; }
+        } else if (yes) appendRows_('users', [{ email: email, name: x.name, role: x.role, institution: x.institution, depts: x.dept }]);
+        setCells_('registrations', x._row, { status: yes ? 'approved' : 'declined', decided_by: me.email });
+        done.push(x._row);
+      });
+      return { ok: true, count: done.length };
+    });
+  },
+
+  /** WhatsApp and LinkedIn activity of the faculty this person may see, last 7 and 30 days. */
+  activity: (me, b) => {
+    const r = roleOf_(me, b.as);
+    if (r.role === 'faculty') throw new Error('not allowed');
+    const fac = readTab_('faculty').filter(f => canSeeFaculty_(r, f)), d7 = day_(-6), d30 = day_(-29), out = {};
+    fac.forEach(f => out[f.code] = { code: f.code, clicks7: 0, clicks30: 0, status7: 0, status30: 0, li7: 0, li30: 0, react30: 0, seen: '', shots: [] });
+    const day = v => String(v).slice(0, 10);
+    const seenClick = {};
+    readTab_('clicks').sort((x, y) => (x.timestamp < y.timestamp ? -1 : 1)).forEach(c => {
+      const o = out[c.code], d = day(c.timestamp); if (!o || d < d30) return;
+      const k = c.code + '|' + c.creative_id + '|' + c.visitor, t = new Date(c.timestamp).getTime(), last = seenClick[k]; seenClick[k] = t;
+      if (last && t - last < 6e5) return;               // same person clicking again within 10 minutes counts once
+      o.clicks30++; if (d >= d7) o.clicks7++;
+    });
+    readTab_('proofs').forEach(p => {
+      const o = out[p.code], d = day(p.timestamp); if (!o || d < d30) return;
+      const good = p.status === 'accepted' || p.status === 'verified';
+      if (p.type === 'wa_status') { if (good) { o.status30++; if (d >= d7) o.status7++; } o.shots.push({ date: d, creative_id: p.creative_id, url: p.value, status: p.status }); }
+      if (p.type === 'linkedin' && good) { o.li30++; if (d >= d7) o.li7++; }
+    });
+    readTab_('li_checks').forEach(x => {
+      const o = out[x.code]; if (!o || x.date < d30) return;
+      if (x.kind === 'reaction') o.react30++;
+      if (x.kind === 'profile' && x.date >= o.seen) { o.seen = x.date; o.count = x.count; }
+    });
+    Object.keys(out).forEach(k => out[k].shots = out[k].shots.slice(-5).reverse());
+    return { rows: Object.keys(out).map(k => out[k]) };
+  },
+
+  /** A person looked at a profile and records how many posts, comments and reposts they saw. */
+  li_profile: (me, b) => {
+    const r = roleOf_(me, b.as);
+    if (r.role === 'faculty') throw new Error('not allowed');
+    const f = readTab_('faculty').find(x => x.code === b.code);
+    if (!f || !canSeeFaculty_(r, f)) throw new Error('not allowed for this faculty member');
+    const n = Number(b.count);
+    if (!(n >= 0 && n <= 500 && Math.floor(n) === n)) throw new Error('enter a number');
+    appendRows_('li_checks', [{ timestamp: now_(), date: day_(0), code: f.code, creative_id: '', kind: 'profile', count: n, by: me.email }]);
+    return { ok: true };
+  },
+
+  /** Admin saves which faculty reacted to, commented on or reposted the college post of a creative. */
+  li_match: (me, b) => {
+    requireAdmin_(me);
+    const kind = String(b.kind);
+    if (['reaction', 'comment', 'repost'].indexOf(kind) < 0) throw new Error('choose reactions, comments or reposts');
+    const cid = String(b.creative_id || '');
+    if (!readTab_('creatives').some(c => c.creative_id === cid)) throw new Error('choose the creative');
+    const known = {}; readTab_('faculty').forEach(f => known[f.code] = 1);
+    const have = {}; readTab_('li_checks').forEach(x => have[x.code + '|' + x.creative_id + '|' + x.kind] = 1);
+    const done = {}; readTab_('proofs').forEach(p => { if (p.type === 'linkedin' && p.status === 'verified') done[p.code + '|' + p.creative_id] = 1; });
+    const codes = [...new Set(b.codes || [])].filter(c => known[c]);
+    const ts = now_();
+    appendRows_('li_checks', codes.filter(c => !have[c + '|' + cid + '|' + kind]).map(c => ({ timestamp: ts, date: day_(0), code: c, creative_id: cid, kind: kind, count: 1, by: me.email })));
+    // a comment or repost completes the LinkedIn task; a like alone does not
+    if (kind !== 'reaction') appendRows_('proofs', codes.filter(c => !done[c + '|' + cid]).map(c => ({ timestamp: ts, code: c, creative_id: cid, type: 'linkedin', value: 'Seen on the college post (' + kind + ')', status: 'verified' })));
+    return { ok: true, count: codes.length };
+  },
+
+  /** Emails: settings, a test to yourself, and the on/off switch. */
+  email_info: (me) => { requireAdmin_(me); return { on: props.getProperty('EMAILS_ON') === 'yes', recipients: people_().length, left: MailApp.getRemainingDailyQuota(), timers: ScriptApp.getProjectTriggers().filter(t => /^job/.test(t.getHandlerFunction())).length }; },
+  email_switch: (me, b) => { requireAdmin_(me); props.setProperty('EMAILS_ON', b.on === true ? 'yes' : 'no'); return { ok: true, on: b.on === true }; },
+  email_test: (me) => { requireAdmin_(me); const m = digest_({ name: me.name, email: me.email, code: '' }, feedNew_(), todays_()); send_(me.email, '[TEST] ' + m.subject, m.html); return { ok: true }; },
+
   me: (me) => ({ me: me, institutions: INSTITUTIONS }),
 
   /** Faculty home: recent creatives with this person's progress, share link and proof form. */
@@ -147,8 +369,9 @@ const OPS = {
     const proofs = readTab_('proofs').filter(p => p.code === r.code);
     const clicks = readTab_('clicks').filter(c => c.code === r.code);
     const site = props.getProperty('SITE_URL') || SITE;
+    const mineRow = readTab_('faculty').find(f => f.code === r.code) || {};
     return {
-      code: r.code,
+      code: r.code, profile: { phone: mineRow.phone || '', linkedin: mineRow.linkedin || '' },
       creatives: creatives.map(c => {
         const mine = proofs.filter(p => p.creative_id === c.creative_id);
         const last = t => { const x = mine.filter(p => p.type === t).pop(); return x ? x.status : ''; };
@@ -212,7 +435,7 @@ const OPS = {
     const actions = readTab_('actions').filter(a => canSeeAction_(r, me, a)).sort((x, y) => (x.timestamp < y.timestamp ? 1 : -1)).slice(0, 300);
     const out = {
       as: r.role, scope: { institution: r.institution, depts: r.depts }, date: date || '', slot: slot, dates: dates.slice(-30), trend: trend,
-      faculty: fac.map(f => ({ code: f.code, name: f.name, dept: f.dept, institution: f.institution, linkedin: f.linkedin, email: f.email })),
+      faculty: fac.map(f => ({ code: f.code, name: f.name, dept: f.dept, institution: f.institution, linkedin: f.linkedin, email: f.email, phone: f.phone })),
       rows: latest.map(x => ({ code: x.code, result: x.result, missing: x.missing, clicks: Number(x.clicks) })),
       actions: actions
     };
@@ -221,6 +444,7 @@ const OPS = {
       out.creatives = readTab_('creatives').sort((x, y) => (x.date < y.date ? 1 : -1)).slice(0, 30);
       out.users = readTab_('users').map(u => ({ email: u.email, name: u.name, role: u.role, institution: u.institution, depts: u.depts }));
     }
+    if (r.role === 'admin') out.registrations = readTab_('registrations').filter(x => x.status === 'pending').map(x => Object.assign({ row: x._row }, x));
     if (r.role === 'principal') {
       out.hods = readTab_('users').filter(u => String(u.role).toLowerCase() === 'hod' && String(u.institution).trim() === r.institution)
         .map(u => ({ name: u.name, email: u.email, depts: u.depts }));
@@ -342,7 +566,13 @@ function proofFolder_() {
 }
 
 function sheet_(tab) {
-  const sh = SpreadsheetApp.getActive().getSheetByName(tab);
+  const book = SpreadsheetApp.getActive();
+  let sh = book.getSheetByName(tab);
+  if (!sh && NEW_TABS[tab]) {
+    sh = book.insertSheet(tab, book.getSheets().length);
+    sh.getRange(1, 1, 1, NEW_TABS[tab].length).setValues([NEW_TABS[tab]]);
+    sh.getRange(1, 1, sh.getMaxRows(), NEW_TABS[tab].length).setNumberFormat('@');   // plain text: dates and phone numbers stay as typed
+  }
   if (!sh) throw new Error('missing tab: ' + tab);
   return sh;
 }
@@ -373,5 +603,102 @@ function hex_(bytes) { return bytes.map(b => ('0' + (b & 0xff).toString(16)).sli
 function now_() { return Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ss'+05:30'"); }
 function json_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
 
-/** Run once from the editor (select setup, click Run) to grant Drive access for screenshots. */
-function setup() { proofFolder_(); readTab_('users'); UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=x', { muteHttpExceptions: true }); }
+/* ------------------------------------------------------------------ daily checks and emails */
+
+/** Timers call these. They always save the results; emails go out only while EMAILS_ON is yes. */
+function jobMorning() { if (working_()) runCheck_('morning', lastWorkingDay_()); }
+function jobFeed() { if (working_() && emailsOn_()) { const f = feedNew_(), c = todays_(); if (f.length || c.length) people_().forEach(p => { const m = digest_(p, f, c); send_(p.email, m.subject, m.html); }); } }
+function job5pm() { if (working_()) runCheck_('5pm', day_(0)); }
+function job8pm() { if (working_()) runCheck_('8pm', day_(0)); }
+function emailsOn_() { return props.getProperty('EMAILS_ON') === 'yes'; }
+function working_() { return Utilities.formatDate(new Date(), TZ, 'u') !== '7'; }                       // not on Sunday
+function lastWorkingDay_() { return day_(Utilities.formatDate(new Date(), TZ, 'u') === '1' ? -2 : -1); }  // Monday looks at Saturday
+function real_(email) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && !/@example\.(org|com)$/i.test(email); }
+
+function people_() {
+  const seen = {}, out = [];
+  readTab_('faculty').forEach(f => { const e = String(f.email).toLowerCase(); if (real_(e) && !seen[e]) { seen[e] = 1; out.push({ email: e, name: f.name, code: f.code }); } });
+  readTab_('users').map(u => ({ email: String(u.email).toLowerCase(), name: u.name, code: '' })).concat(list_(props.getProperty('ADMIN_EMAILS') || 'vc@jnn.edu.in,research@jnn.edu.in').map(e => ({ email: e, name: '', code: '' })))
+    .forEach(p => { if (real_(p.email) && !seen[p.email]) { seen[p.email] = 1; out.push(p); } });
+  return out;
+}
+function todays_() { const d = day_(0); return readTab_('creatives').filter(c => c.date === d); }
+function feedNew_() { const since = day_(Utilities.formatDate(new Date(), TZ, 'u') === '1' ? -2 : -1); return feed_().filter(x => x.date >= since); }
+function h_(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function link_(cid, code) { return (props.getProperty('SITE_URL') || SITE) + 'r/?c=' + encodeURIComponent(cid) + '&f=' + encodeURIComponent(code); }
+function mail_(name, inner) {
+  return '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1E2430;max-width:600px;margin:auto"><div style="background:#9E1B32;color:#fff;padding:16px 20px;font-size:18px;font-weight:bold">J.N.N Outreach</div>' +
+    '<div style="padding:20px;border:1px solid #E4E1DA;border-top:0"><p>Dear ' + h_(name || 'colleague') + ',</p>' + inner +
+    '<p><a href="' + SITE + '" style="background:#9E1B32;color:#fff;padding:10px 16px;text-decoration:none;border-radius:6px;display:inline-block">Open J.N.N Outreach</a></p><p style="color:#5D6675">PR Desk, J.N.N Group of Institutions</p></div></div>';
+}
+function digest_(p, items, creatives) {
+  const label = { instagram: 'Instagram', linkedin: 'LinkedIn', x: 'X', youtube: 'YouTube', facebook: 'Facebook' };
+  let s = '';
+  if (creatives.length) s += '<h3>To share today</h3><ul>' + creatives.map(c => '<li><a href="' + h_(p.code ? link_(c.creative_id, p.code) : c.asset_url) + '">' + h_(c.title) + '</a>' + (p.code ? ' (your personal share link)' : '') + (c.linkedin_post_url ? '<br><a href="' + h_(c.linkedin_post_url) + '">College LinkedIn post</a>' : '') + '</li>').join('') + '</ul>';
+  PAGES.forEach(pg => {
+    const mine = items.filter(x => x.institution === pg.institution).slice(0, 8), full = pages_().find(x => x.institution === pg.institution);
+    s += '<h3>' + h_(INSTITUTIONS[pg.institution]) + '</h3>' + (mine.length ? '<ul>' + mine.map(x => '<li>' + label[x.platform] + ': <a href="' + h_(x.url) + '">' + h_(x.caption || 'New post') + '</a></li>').join('') + '</ul>' : '') +
+      '<p>See today\'s posts: ' + ['instagram', 'linkedin', 'x', 'youtube'].filter(k => full[k]).map(k => '<a href="' + full[k] + '">' + label[k] + '</a>').join(' &middot; ') + '</p>';
+  });
+  return { subject: 'J.N.N posts to share, ' + Utilities.formatDate(new Date(), TZ, 'd MMM yyyy'), html: mail_(p.name, s) };
+}
+function send_(to, subject, html) {
+  let via = 'email';
+  try { if (MailApp.getRemainingDailyQuota() < 1) throw new Error('daily email limit reached'); MailApp.sendEmail({ to: to, subject: subject, htmlBody: html, name: 'J.N.N Outreach' }); }
+  catch (e) { via = 'failed: ' + e.message; }
+  try { appendRows_('outbox', [{ run_at: now_(), date: day_(0), slot: '', mode: 'apps-script', to: to, via: via, subject: subject, body: '' }]); } catch (e) { /* log only */ }
+  if (via !== 'email' && /^\[TEST\]/.test(subject)) throw new Error(via);
+}
+
+/** Works out each person's result for one day (the same rules as tracker/checker.py). */
+function evaluate_(day) {
+  const next = Utilities.formatDate(new Date(new Date(day + 'T12:00:00+05:30').getTime() + 864e5), TZ, 'yyyy-MM-dd');
+  const creatives = readTab_('creatives').filter(c => c.date === day), leave = {}, proof = {}, clicks = {}, last = {}, out = [];
+  readTab_('leave').forEach(x => { if (x.date === day) leave[x.code] = 1; });
+  readTab_('proofs').sort((a, b) => (a.timestamp < b.timestamp ? -1 : 1)).forEach(p => {
+    const d = String(p.timestamp).slice(0, 10);
+    if (d === day || (d === next && Number(String(p.timestamp).slice(11, 13)) < 10)) proof[p.code + '|' + p.creative_id + '|' + p.type] = String(p.status).trim().toLowerCase();
+  });
+  readTab_('clicks').filter(c => String(c.timestamp).slice(0, 10) === day).sort((a, b) => (a.timestamp < b.timestamp ? -1 : 1)).forEach(c => {
+    const k = c.code + '|' + c.creative_id, v = k + '|' + c.visitor, t = new Date(c.timestamp).getTime(), prev = last[v]; last[v] = t;
+    if (!(prev && t - prev < 6e5)) clicks[k] = (clicks[k] || 0) + 1;
+  });
+  const fac = readTab_('faculty');
+  creatives.forEach(c => fac.forEach(f => {
+    const k = f.code + '|' + c.creative_id, n = clicks[k] || 0;
+    const st = { linkedin: proof[k + '|linkedin'], wa_share: n ? 'verified' : '', wa_status: proof[k + '|wa_status'] }, t = Object.keys(st);
+    const ok = x => x === 'verified' || x === 'accepted', missing = t.filter(x => !ok(st[x]) && st[x] !== 'submitted');
+    const result = leave[f.code] ? 'exempt' : t.every(x => ok(st[x])) ? 'complete' : !missing.length ? 'pending_check' : missing.length === t.length ? 'nothing_done' : 'partial';
+    out.push({ f: f, c: c, clicks: n, missing: result === 'exempt' ? [] : missing, result: result });
+  }));
+  return out;
+}
+
+function runCheck_(slot, day) {
+  if (readTab_('status').some(x => x.date === day && x.slot === slot)) return 0;   // never twice
+  const res = evaluate_(day);
+  if (!res.length) return 0;
+  appendRows_('status', res.map(x => ({ date: day, slot: slot, code: x.f.code, creative_id: x.c.creative_id, result: x.result, missing: x.missing.join(' '), clicks: x.clicks })));
+  if (!emailsOn_()) return res.length;
+  if (slot !== 'morning') {
+    const by = {}; res.filter(x => x.missing.length && real_(x.f.email)).forEach(x => (by[x.f.code] = by[x.f.code] || []).push(x));
+    Object.keys(by).forEach(k => { const f = by[k][0].f;
+      send_(f.email, (slot === '8pm' ? 'Final reminder' : 'Reminder') + ': outreach tasks pending today', mail_(f.name, by[k].map(x => '<p><b>' + h_(x.c.title) + '</b><br>Still pending: ' + x.missing.map(m => TASK_LABEL[m]).join(', ') + '.<br>Your share link: <a href="' + link_(x.c.creative_id, f.code) + '">' + link_(x.c.creative_id, f.code) + '</a></p>').join(''))); });
+  } else {
+    const admins = list_(props.getProperty('ADMIN_EMAILS') || 'vc@jnn.edu.in,research@jnn.edu.in').map(e => ({ email: e, role: 'admin', name: '', depts: [] }));
+    readTab_('users').filter(u => ['hod', 'principal'].indexOf(String(u.role).toLowerCase()) >= 0).map(u => ({ email: String(u.email).toLowerCase(), role: String(u.role).toLowerCase(), name: u.name, institution: String(u.institution).trim(), depts: list_(u.depts, true) })).concat(admins).filter(u => real_(u.email)).forEach(u => {
+      const mine = res.filter(x => canSeeFaculty_(u, x.f) && x.result !== 'exempt'); if (!mine.length) return;
+      const left = mine.filter(x => x.missing.length);
+      send_(u.email, 'Outreach report, ' + day, mail_(u.name, '<p><b>' + mine.filter(x => x.result === 'complete').length + ' of ' + mine.length + '</b> complete on ' + day + '.</p>' + (left.length ? '<ul>' + left.slice(0, 60).map(x => '<li>' + h_(x.f.name) + ' (' + h_(x.f.dept) + '): ' + x.missing.map(m => TASK_LABEL[m]).join(', ') + '</li>').join('') + '</ul>' : '') + (left.length > 60 ? '<p>and ' + (left.length - 60) + ' more on the website.</p>' : '')));
+    });
+  }
+  return res.length;
+}
+
+/** Run once from the editor (choose setup, click Run): asks for permission and sets the daily timers. Sends nothing. */
+function setup() {
+  proofFolder_(); readTab_('users'); Object.keys(NEW_TABS).forEach(sheet_); MailApp.getRemainingDailyQuota();
+  UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=x', { muteHttpExceptions: true });
+  ScriptApp.getProjectTriggers().forEach(t => { if (/^job/.test(t.getHandlerFunction())) ScriptApp.deleteTrigger(t); });
+  [['jobMorning', 8, 0], ['jobFeed', 10, 0], ['job5pm', 17, 0], ['job8pm', 20, 0]].forEach(j => ScriptApp.newTrigger(j[0]).timeBased().inTimezone(TZ).everyDays(1).atHour(j[1]).nearMinute(j[2] + 15).create());
+}
