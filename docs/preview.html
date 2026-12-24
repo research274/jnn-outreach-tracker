@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>J.N.N Outreach | Faculty Outreach Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --red:#9E1B32;--red-d:#7A1426;--gold:#C9A227;--gold-l:#F6EBC8;--ink:#1E2430;--muted:#5D6675;--line:#E4E1DA;
+  --bg:#FAF8F4;--card:#fff;--ok:#2E7D4F;--ok-bg:#E3F3E9;--warn:#A8710B;--warn-bg:#FFF2D6;--bad:#B3261E;--bad-bg:#FCE4E2;--ex-bg:#ECEFF4;
+  --r:14px;--shadow:0 1px 2px rgba(30,36,48,.05),0 8px 24px rgba(30,36,48,.06)
+}
+*{box-sizing:border-box}html,body{margin:0}[hidden]{display:none!important}
+.onred{background:var(--red);border-radius:10px;padding:6px 12px}
+body{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.5}
+a{color:var(--red)}button,input,select,textarea{font:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+/* top bar */
+.top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.top .wrap{display:flex;align-items:center;gap:18px;height:68px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;color:var(--red);text-decoration:none;white-space:nowrap}
+.brand .mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--red),var(--red-d));display:grid;place-items:center;color:var(--gold);font-family:'Playfair Display',serif;font-size:18px}
+.spacer{flex:1}
+.user{display:flex;align-items:center;gap:10px}
+.user img{width:32px;height:32px;border-radius:50%}
+.user .nm{font-weight:600;font-size:14px}.user .rl{font-size:12px;color:var(--muted)}
+.btn{display:inline-block;text-decoration:none;border:0;border-radius:10px;padding:9px 16px;font-weight:600;cursor:pointer;background:var(--red);color:#fff;transition:.15s}
+.btn:hover{background:var(--red-d)}.btn.ghost{background:transparent;color:var(--red);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--gold-l)}.btn.sm{padding:5px 11px;font-size:13px;border-radius:8px}
+.btn.gold{background:var(--gold);color:#2a2109}.btn.ok{background:var(--ok)}.btn.bad{background:var(--bad)}
+select.role{border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:#fff}
+/* hero */
+.hero{background:radial-gradient(1200px 400px at 80% -10%,rgba(201,162,39,.22),transparent 60%),linear-gradient(160deg,var(--red) 0%,var(--red-d) 100%);color:#fff}
+.hero .wrap{padding:56px 20px 64px;display:grid;grid-template-columns:1.2fr .8fr;gap:40px;align-items:center}
+.hero h1{font-family:'Playfair Display',serif;font-size:44px;line-height:1.1;margin:0 0 14px}
+.hero p{font-size:17px;opacity:.92;max-width:560px;margin:0 0 26px}
+.signin-card{background:#fff;color:var(--ink);border-radius:18px;padding:28px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.signin-card h3{margin:0 0 6px;font-size:19px}.signin-card p{color:var(--muted);font-size:14px;margin:0 0 18px}
+#gbtn{min-height:44px}.note{font-size:13px;color:var(--muted);margin-top:14px}
+.logos{background:#fff;border-bottom:1px solid var(--line)}
+.logos .wrap{display:flex;gap:28px;justify-content:center;align-items:center;flex-wrap:wrap;padding:22px 20px}
+.logos img{height:56px;max-width:240px;object-fit:contain}
+.minilogos{display:flex;gap:18px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}.minilogos img{height:34px;max-width:170px;object-fit:contain}.minilogos .kjn{height:34px}.minilogos .kjn .seal{width:30px;height:30px;font-size:14px}.minilogos .kjn .t{font-size:12px}.minilogos .kjn .t small{display:none}
+.kjn{display:flex;align-items:center;gap:10px;height:56px}
+.kjn .seal{width:48px;height:48px;border-radius:50%;border:2px solid var(--red);display:grid;place-items:center;color:var(--red);font-family:'Playfair Display',serif;font-weight:700}
+.kjn .t{font-weight:700;color:var(--red);line-height:1.15}.kjn .t small{display:block;color:var(--muted);font-weight:500}
+.section{padding:44px 0}.section h2{font-family:'Playfair Display',serif;font-size:28px;margin:0 0 6px}
+.section .lead{color:var(--muted);margin:0 0 24px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.feature{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px;box-shadow:var(--shadow)}
+.feature .ic{width:40px;height:40px;border-radius:10px;background:var(--gold-l);display:grid;place-items:center;font-size:20px;margin-bottom:10px}
+.feature h4{margin:0 0 6px}.feature p{margin:0;color:var(--muted);font-size:14px}
+/* app */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:22px 0 20px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:10px 14px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button.on{color:var(--red);border-color:var(--red)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--shadow);margin-bottom:18px}
+.card h3{margin:0 0 12px;font-size:17px}.card .sub{color:var(--muted);font-size:13px;margin:-8px 0 12px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
+.kpi b{display:block;font-size:28px;font-weight:700;color:var(--red-d);line-height:1.1}.kpi span{font-size:13px;color:var(--muted)}
+.kpi.hl{background:linear-gradient(135deg,var(--red),var(--red-d));color:#fff}.kpi.hl b{color:var(--gold)}.kpi.hl span{color:#f3dfe2}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:600;background:#FBFAF7}
+td.n,th.n{text-align:right}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.complete,.verified,.accepted{background:var(--ok-bg);color:var(--ok)}.pending_check,.submitted{background:var(--warn-bg);color:var(--warn)}
+.partial,.nothing_done,.rejected,.missing{background:var(--bad-bg);color:var(--bad)}.exempt{background:var(--ex-bg);color:var(--muted)}
+.bar{height:8px;background:#EEEAE2;border-radius:6px;overflow:hidden;min-width:90px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--ok))}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ctl{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;min-width:0}
+.muted{color:var(--muted)}.small{font-size:13px}
+.msg{font-size:13px;margin-top:6px}.err{color:var(--bad)}.okm{color:var(--ok)}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+/* faculty */
+.cr{display:grid;grid-template-columns:1fr 1.1fr;gap:20px}
+.cr .title{font-family:'Playfair Display',serif;font-size:22px;margin:0 0 4px}
+.task{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px}
+.task .num{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--gold-l);color:#6b5410;flex:none}
+.task.done .num{background:var(--ok);color:#fff}
+.task .what{flex:1}.task .what b{display:block}.task .what span{font-size:13px;color:var(--muted)}
+.share{display:flex;gap:8px;margin-top:8px}.share input{flex:1}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;color:var(--muted);cursor:pointer}
+.drop.has{border-color:var(--ok);color:var(--ok)}
+.spark{width:100%;height:70px}
+.loading{display:flex;align-items:center;gap:10px;color:var(--muted);padding:40px;justify-content:center}
+.spin{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:s 0.8s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+footer{color:var(--muted);font-size:13px;padding:30px 0;text-align:center}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--ink);color:#fff;padding:12px 16px;border-radius:10px;box-shadow:var(--shadow);z-index:50;display:none}
+@media (max-width:900px){.hero .wrap,.cr{grid-template-columns:1fr}.grid3,.grid4{grid-template-columns:1fr 1fr}.kpis{grid-template-columns:repeat(2,1fr)}.hero h1{font-size:34px}.top .user .nm,.top .user .rl{display:none}}
+@media (max-width:560px){.grid3,.grid4{grid-template-columns:1fr}table{font-size:13px}th,td{padding:7px}}
+</style>
+</head>
+<body>
+<div style="background:#C9A227;color:#2a2109;text-align:center;font-weight:600;font-size:13px;padding:6px 12px">PREVIEW with sample data. Google sign-in is not connected yet, and nothing is saved.</div>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><span class="mark">J</span><span>J.N.N Outreach</span></a>
+  <div class="spacer"></div>
+  <div id="userbox" class="user" hidden>
+    <select id="roleSel" class="role" title="View as"></select>
+    <img id="uPic" alt="" referrerpolicy="no-referrer">
+    <div><div class="nm" id="uName"></div><div class="rl" id="uRole"></div></div>
+    <button class="btn ghost sm" id="signout">Sign out</button>
+  </div>
+</div></header>
+
+<!-- signed out -->
+<div id="landing">
+  <section class="hero"><div class="wrap">
+    <div>
+      <h1>Every faculty voice, carrying J.N.N further.</h1>
+      <p>One place for faculty to share each day's creative on LinkedIn and WhatsApp, and for HoDs, Principals and the management to see progress and follow up.</p>
+      <div class="row">
+        <span class="chip" style="background:rgba(255,255,255,.15);color:#fff">LinkedIn</span>
+        <span class="chip" style="background:rgba(255,255,255,.15);color:#fff">WhatsApp share</span>
+        <span class="chip" style="background:rgba(255,255,255,.15);color:#fff">WhatsApp Status</span>
+      </div>
+    </div>
+    <div class="signin-card">
+      <h3>Sign in</h3>
+      <p>Use your J.N.N Google account. What you see depends on your role: faculty, HoD, Principal or administrator.</p>
+      <div id="gbtn"></div>
+      <div id="signinErr" class="msg err"></div>
+      <div class="note">Only college Google accounts can sign in. The site never sees your password.</div>
+    </div>
+  </div></section>
+  <div class="logos"><div class="wrap">
+    <img src="https://www.jnn.edu.in/wp-content/uploads/2025/04/JNNIE-Autonomous-Logo-1.svg" alt="J.N.N Institute of Engineering (Autonomous)">
+    <img class="onred" src="https://jnncollege.edu.in/wp-content/uploads/2026/04/jnncas.png" alt="J.N.N College of Arts and Science">
+    <div class="kjn" id="kjnLogo"><div class="seal">K</div><div class="t">K.J.N Educational College<small>College of Education</small></div></div>
+  </div></div>
+  <section class="section"><div class="wrap">
+    <h2>How it works</h2>
+    <p class="lead">Three tasks a day for each faculty member, checked at 5 pm, 8 pm and 8 am.</p>
+    <div class="grid3">
+      <div class="feature"><div class="ic">1</div><h4>Share the day's creative</h4><p>Faculty open the creative, repost it on LinkedIn, share their personal link on WhatsApp and put it on their Status.</p></div>
+      <div class="feature"><div class="ic">2</div><h4>Send proof in one screen</h4><p>Paste the LinkedIn link and upload the Status screenshot. WhatsApp shares are counted automatically from link clicks.</p></div>
+      <div class="feature"><div class="ic">3</div><h4>Follow up where needed</h4><p>Reminders go out at 5 pm and 8 pm. HoDs record follow-ups, Principals see HoD actions, the management sees everything.</p></div>
+    </div>
+  </div></section>
+  <section class="section" style="padding-top:0"><div class="wrap">
+    <div class="grid4">
+      <div class="feature"><h4>Faculty</h4><p>Today's creative, personal share link, proof upload and own progress.</p></div>
+      <div class="feature"><h4>HoD</h4><p>Department status, LinkedIn activity links, follow-up actions.</p></div>
+      <div class="feature"><h4>Principal</h4><p>Whole institution, every HoD's follow-ups, own actions.</p></div>
+      <div class="feature"><h4>Administrator</h4><p>All three institutions, creatives, proof checking, accounts.</p></div>
+    </div>
+  </div></section>
+</div>
+
+<!-- signed in -->
+<main id="app" class="wrap" hidden>
+  <div class="minilogos"><img src="https://www.jnn.edu.in/wp-content/uploads/2025/04/JNNIE-Autonomous-Logo-1.svg" alt="J.N.N Institute of Engineering"><img class="onred" src="https://jnncollege.edu.in/wp-content/uploads/2026/04/jnncas.png" alt="J.N.N College of Arts and Science"><div class="kjn"><div class="seal">K</div><div class="t">K.J.N Educational College</div></div></div>
+  <nav class="tabs" id="tabs"></nav>
+  <div id="view"><div class="loading"><div class="spin"></div>Loading…</div></div>
+</main>
+
+<footer><div class="wrap">J.N.N Group of Institutions · Alamelu Ammaal Educational Trust · Faculty Outreach Tracker</div></footer>
+<div class="toast" id="toast"></div>
+
+<script>
+const API = "https://script.google.com/macros/s/AKfycbyDBdJvn5IfEupdVEo3xqrDLMFvLoUlhy3HYcjs8jsjGgNKbP7ZZG0pQ12Ssz7I3psOew/exec";
+const ROLE = {admin:"Administrator",principal:"Principal",hod:"HoD",faculty:"Faculty"};
+const RES = {complete:"Complete",pending_check:"To verify",partial:"Partly done",nothing_done:"Nothing done",exempt:"Exempt"};
+const TASK = {linkedin:"LinkedIn",wa_share:"WhatsApp share",wa_status:"WhatsApp Status"};
+const ACTS = {
+  hod:["Phoned the faculty member","Met in person","Reminded on WhatsApp","Marked as on leave / on duty","Other"],
+  principal:["Spoke to the HoD","Reminded the HoD in writing","Spoke to the faculty member","Escalated to the management","Other"],
+  admin:["Spoke to the Principal","Spoke to the HoD","Instruction given","Other"]
+};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let TOKEN = null, ME = null, AS = null, TAB = null, INST = {};
+
+/* ---------- API ---------- */
+async function api(op, data = {}) {
+  const r = await fetch(API, {method:"POST", body: JSON.stringify(Object.assign({op, idToken: TOKEN, as: AS}, data))});
+  const j = await r.json();
+  if (j.error) { if (/sign in/i.test(j.error)) signOut(true); throw new Error(j.error); }
+  return j;
+}
+function toast(t){ const el=$("#toast"); el.textContent=t; el.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>el.style.display="none",3200); }
+
+/* ---------- Google sign-in ---------- */
+async function initSignIn() {
+  let cfg = {};
+  try { cfg = await fetch(API + "?action=config").then(r => r.json()); } catch (e) {}
+  INST = cfg.institutions || {};
+  const saved = sessionStorage.getItem("jnn_tok");
+  if (saved && JSON.parse(atob(saved.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).exp * 1000 > Date.now() + 60000) { TOKEN = saved; return start(); }
+  if (!cfg.clientId) { $("#signinErr").textContent = "Google sign-in is being set up. Please try again later."; return; }
+  const ready = () => {
+    google.accounts.id.initialize({client_id: cfg.clientId, callback: onCred, hd: "jnn.edu.in", ux_mode: "popup", auto_select: false});
+    google.accounts.id.renderButton($("#gbtn"), {theme:"outline", size:"large", text:"signin_with", shape:"pill", width: 300});
+  };
+  if (window.google && google.accounts) ready(); else window.addEventListener("load", ready);
+}
+function onCred(resp) { TOKEN = resp.credential; sessionStorage.setItem("jnn_tok", TOKEN); start(); }
+function signOut(expired) {
+  sessionStorage.removeItem("jnn_tok"); TOKEN = null; ME = null;
+  if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+  $("#app").hidden = true; $("#userbox").hidden = true; $("#landing").hidden = false;
+  if (expired) $("#signinErr").textContent = "Your sign-in expired. Please sign in again.";
+  initSignIn();
+}
+$("#signout").onclick = () => signOut(false);
+
+async function start() {
+  $("#landing").hidden = true; $("#app").hidden = false;
+  $("#view").innerHTML = `<div class="loading"><div class="spin"></div>Signing you in…</div>`;
+  try { ME = (await api("me")).me; }
+  catch (e) { $("#landing").hidden = false; $("#app").hidden = true; $("#signinErr").textContent = e.message; sessionStorage.removeItem("jnn_tok"); return; }
+  const order = ["admin","principal","hod","faculty"];
+  ME.roles.sort((a,b) => order.indexOf(a.role) - order.indexOf(b.role));
+  AS = ME.roles[0].role;
+  $("#userbox").hidden = false; $("#uName").textContent = ME.name; $("#uPic").src = ME.picture || ""; $("#uPic").hidden = !ME.picture;
+  const sel = $("#roleSel"); sel.innerHTML = ME.roles.map(r => `<option value="${r.role}">${ROLE[r.role]}${r.institution && r.institution!=="ALL" ? " · " + esc(INST[r.institution]||r.institution) : ""}</option>`).join("");
+  sel.hidden = ME.roles.length < 2; sel.onchange = () => { AS = sel.value; route(); };
+  route();
+}
+function route() {
+  $("#uRole").textContent = ROLE[AS];
+  const tabs = AS === "faculty" ? [["home","My tasks"]]
+    : AS === "admin" ? [["overview","Overview"],["faculty","Faculty"],["actions","Follow-ups"],["verify","Check proofs"],["creatives","Creatives"],["people","Accounts"]]
+    : AS === "principal" ? [["overview","Overview"],["faculty","Faculty"],["hods","HoDs"],["actions","Follow-ups"]]
+    : [["overview","Overview"],["faculty","Faculty"],["actions","My follow-ups"]];
+  $("#tabs").innerHTML = tabs.map(([k,l]) => `<button data-k="${k}">${l}</button>`).join("");
+  $("#tabs").querySelectorAll("button").forEach(b => b.onclick = () => show(b.dataset.k));
+  DASH = null; show(tabs[0][0]);
+}
+async function show(k) {
+  TAB = k; $("#tabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.k === k));
+  $("#view").innerHTML = `<div class="loading"><div class="spin"></div>Loading…</div>`;
+  try {
+    if (AS === "faculty") return await facultyHome();
+    await loadDash();
+    ({overview, faculty: facultyView, actions: actionsView, verify: verifyView, creatives: creativesView, people: peopleView, hods: hodsView})[k]();
+  } catch (e) { $("#view").innerHTML = `<div class="card"><p class="err">${esc(e.message)}</p></div>`; }
+}
+
+/* ---------- faculty ---------- */
+async function facultyHome() {
+  const d = await api("faculty_home");
+  if (!d.creatives.length) { $("#view").innerHTML = `<div class="card empty">No creative has been released in the last two weeks. You'll see the next one here.</div>`; return; }
+  const today = d.creatives[0];
+  const chip = s => s ? `<span class="chip ${esc(s)}">${esc(s === "submitted" ? "Waiting for PR desk" : s[0].toUpperCase() + s.slice(1))}</span>` : `<span class="chip missing">Not yet</span>`;
+  const waText = encodeURIComponent(`${today.title}\n${today.share_link}`);
+  const doneLI = today.linkedin && today.linkedin !== "rejected", doneST = today.wa_status && today.wa_status !== "rejected";
+  $("#view").innerHTML = `
+  <div class="card"><div class="cr">
+    <div>
+      <div class="muted small">Creative of ${esc(today.date)} · ID ${esc(today.id)}</div>
+      <h2 class="title">${esc(today.title)}</h2>
+      <div class="row" style="margin:10px 0 16px">
+        <a class="btn" href="${esc(today.asset)}" target="_blank" rel="noopener">Open the creative</a>
+        ${today.linkedin_post ? `<a class="btn ghost" href="${esc(today.linkedin_post)}" target="_blank" rel="noopener">Open the college LinkedIn post</a>` : ""}
+      </div>
+      <div class="muted small">Your personal share link (each click is counted for you)</div>
+      <div class="share"><input class="ctl" id="shareLink" readonly value="${esc(today.share_link)}"><button class="btn ghost sm" id="copyLink">Copy</button>
+        <a class="btn gold sm" href="https://wa.me/?text=${waText}" target="_blank" rel="noopener">Share on WhatsApp</a></div>
+    </div>
+    <div>
+      <div class="task ${doneLI?"done":""}"><div class="num">${doneLI?"✓":"1"}</div><div class="what"><b>LinkedIn repost or comment</b><span>Repost the college post or comment on a student post</span></div>${chip(today.linkedin)}</div>
+      <div class="task ${today.clicks?"done":""}"><div class="num">${today.clicks?"✓":"2"}</div><div class="what"><b>WhatsApp share</b><span>${today.clicks} click${today.clicks===1?"":"s"} on your link so far</span></div>${today.clicks?`<span class="chip complete">Done</span>`:`<span class="chip missing">Not yet</span>`}</div>
+      <div class="task ${doneST?"done":""}"><div class="num">${doneST?"✓":"3"}</div><div class="what"><b>WhatsApp Status</b><span>Put the creative on your Status and upload a screenshot</span></div>${chip(today.wa_status)}</div>
+    </div>
+  </div></div>
+  <div class="card"><h3>Send your proof</h3>
+    <div class="grid3" style="grid-template-columns:1.3fr 1fr auto;align-items:end">
+      <label><div class="small muted">LinkedIn post or comment link</div><input class="ctl" id="liUrl" style="width:100%" placeholder="https://www.linkedin.com/feed/update/…"></label>
+      <label class="drop" id="drop"><input type="file" id="shot" accept="image/*" hidden><span id="dropTxt">Tap to add your Status screenshot</span></label>
+      <button class="btn" id="sendProof">Send proof</button>
+    </div><div class="msg" id="proofMsg"></div>
+  </div>
+  <div class="card"><h3>Last two weeks</h3><table><tr><th>Date</th><th>Creative</th><th>LinkedIn</th><th class="n">WhatsApp clicks</th><th>Status</th></tr>
+    ${d.creatives.map(c => `<tr><td>${esc(c.date)}</td><td>${esc(c.title)}</td><td>${chip(c.linkedin)}</td><td class="n">${c.clicks}</td><td>${chip(c.wa_status)}</td></tr>`).join("")}</table></div>`;
+  $("#copyLink").onclick = () => { navigator.clipboard.writeText(today.share_link); toast("Link copied"); };
+  let shot = null;
+  $("#shot").onchange = async e => { const f = e.target.files[0]; if (!f) return; shot = await shrink(f); $("#drop").classList.add("has"); $("#dropTxt").textContent = "✓ " + f.name; };
+  $("#sendProof").onclick = async () => {
+    const m = $("#proofMsg"); m.className = "msg"; m.textContent = "Sending…";
+    try { await api("submit_proof", {creative_id: today.id, linkedin_url: $("#liUrl").value.trim(), screenshot: shot});
+      m.className = "msg okm"; m.textContent = "Thank you. The PR desk will confirm it."; setTimeout(facultyHome, 1200); }
+    catch (e) { m.className = "msg err"; m.textContent = e.message; }
+  };
+}
+function shrink(file) {
+  return new Promise((ok, no) => { const img = new Image(); img.onload = () => {
+    const s = Math.min(1, 1600 / Math.max(img.width, img.height)); const c = document.createElement("canvas");
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    ok({mime: "image/jpeg", data: c.toDataURL("image/jpeg", .82).split(",")[1]}); };
+    img.onerror = no; img.src = URL.createObjectURL(file); });
+}
+
+/* ---------- dashboards ---------- */
+let DASH = null;
+async function loadDash(force) { if (!DASH || force) DASH = await api("dashboard"); }
+const facBy = () => Object.fromEntries(DASH.faculty.map(f => [f.code, f]));
+function rowsJoined() { const F = facBy(); return DASH.rows.map(r => Object.assign({}, F[r.code] || {}, r)); }
+function liActivity(u) { if (!u) return ""; const base = u.replace(/\/+$/,"").split("?")[0]; return base.includes("/in/") ? base + "/recent-activity/all/" : base; }
+
+function overview() {
+  const rows = rowsJoined(), counted = rows.filter(r => r.result !== "exempt"), done = counted.filter(r => r.result === "complete").length;
+  const pct = counted.length ? Math.round(100 * done / counted.length) : 0, n = k => rows.filter(r => r.result === k).length;
+  const group = AS === "admin" ? "institution" : "dept", g = {};
+  rows.forEach(r => { const k = r[group] || "–", x = g[k] ??= {f:0,c:0,p:0,z:0,e:0}; x.f++; r.result==="complete"?x.c++:r.result==="nothing_done"?x.z++:r.result==="exempt"?x.e++:x.p++; });
+  const t = DASH.trend.filter(x => x.pct !== null);
+  const spark = t.length > 1 ? (() => { const w = 600, h = 70, pts = t.map((x,i) => [i*(w-20)/(t.length-1)+10, h-8-(x.pct/100)*(h-16)]);
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline fill="none" stroke="#9E1B32" stroke-width="2.5" points="${pts.map(p=>p.join(",")).join(" ")}"/>${pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#C9A227"><title>${t[i].date}: ${t[i].pct}%</title></circle>`).join("")}</svg>`; })() : `<div class="muted small">The trend appears after two days of checks.</div>`;
+  $("#view").innerHTML = `
+  <div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="muted small">${DASH.date ? `Latest check: ${esc(DASH.date)} · ${esc(DASH.slot)}` : "No checks have run yet."} · Scope: ${esc(scopeText())}</div>
+    <button class="btn ghost sm" id="refresh">Refresh</button></div>
+  <div class="kpis"><div class="kpi hl"><b>${pct}%</b><span>Completion</span></div><div class="kpi"><b>${done}</b><span>Complete</span></div>
+    <div class="kpi"><b>${n("partial")+n("pending_check")}</b><span>Partly done / to verify</span></div><div class="kpi"><b>${n("nothing_done")}</b><span>Nothing done</span></div>
+    <div class="kpi"><b>${DASH.actions.filter(a => a.date === DASH.date).length}</b><span>Follow-ups that day</span></div></div>
+  <div class="grid3" style="grid-template-columns:1.4fr 1fr">
+    <div class="card"><h3>By ${group === "institution" ? "institution" : "department"}</h3>
+      ${Object.keys(g).length ? `<table><tr><th>${group === "institution" ? "Institution" : "Department"}</th><th class="n">Faculty</th><th class="n">Done</th><th class="n">Partly</th><th class="n">None</th><th>Completion</th></tr>
+      ${Object.entries(g).sort().map(([k,x]) => { const c=x.f-x.e, p=c?Math.round(100*x.c/c):null;
+        return `<tr><td>${esc(INST[k]||k)}</td><td class="n">${x.f}</td><td class="n">${x.c}</td><td class="n">${x.p}</td><td class="n">${x.z}</td><td>${p===null?"–":`<div class="row"><div class="bar"><i style="width:${p}%"></i></div>${p}%</div>`}</td></tr>`; }).join("")}</table>` : `<div class="empty">No results yet.</div>`}
+    </div>
+    <div class="card"><h3>Completion, last checked days</h3>${spark}</div>
+  </div>
+  <div class="card"><h3>Needs follow-up</h3>${pendingTable(rows.filter(r => r.result === "nothing_done" || r.result === "partial"))}</div>`;
+  $("#refresh").onclick = async () => { await loadDash(true); overview(); };
+  bindActs();
+}
+function scopeText() { const s = DASH.scope; if (AS === "admin") return "all institutions"; if (AS === "principal") return INST[s.institution] || s.institution; return (s.depts||[]).join(", "); }
+function pendingTable(rows) {
+  if (!rows.length) return `<div class="empty">Nobody pending. 🎉</div>`;
+  const last = {}; DASH.actions.forEach(a => { if (!last[a.target]) last[a.target] = a; });
+  return `<table><tr><th>Faculty</th><th>Dept</th><th>Result</th><th>Pending</th><th>LinkedIn</th><th>Latest follow-up</th><th></th></tr>
+  ${rows.map(r => `<tr><td><b>${esc(r.name)}</b><div class="muted small">${esc(r.code)}</div></td><td>${esc(r.dept)}</td><td><span class="chip ${esc(r.result)}">${RES[r.result]||esc(r.result)}</span></td>
+    <td>${esc((r.missing||"").split(" ").filter(Boolean).map(t=>TASK[t]||t).join(", "))}</td>
+    <td>${r.linkedin ? `<a href="${esc(liActivity(r.linkedin))}" target="_blank" rel="noopener">Check activity ↗</a>` : `<span class="muted small">No profile link</span>`}</td>
+    <td class="small">${last[r.code] ? esc(last[r.code].action) + `<div class="muted">${esc(ROLE[last[r.code].by_role])} · ${esc(String(last[r.code].timestamp).slice(0,16).replace("T"," "))}</div>` : `<span class="muted">None</span>`}</td>
+    <td>${ACTS[AS] ? `<button class="btn ghost sm act" data-code="${esc(r.code)}" data-dept="${esc(r.dept)}" data-inst="${esc(r.institution)}">Record</button>` : ""}</td></tr>
+    <tr hidden id="af-${esc(r.code)}"><td colspan="7"></td></tr>`).join("")}</table>`;
+}
+function actForm(base) {
+  const w = document.createElement("div");
+  w.innerHTML = `<div class="row"><select class="ctl">${ACTS[AS].map(o => `<option>${esc(o)}</option>`).join("")}</select><input class="ctl" style="flex:1;min-width:200px" placeholder="Note (optional)" maxlength="500"><button class="btn sm">Save</button></div><div class="msg"></div>`;
+  const [sel, note, btn] = w.querySelectorAll("select,input,button"), m = w.querySelector(".msg");
+  btn.onclick = async () => { m.textContent = "Saving…"; try { await api("log_action", Object.assign({act: sel.value, note: note.value, date: DASH.date}, base)); toast("Follow-up saved"); await loadDash(true); show(TAB); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
+  return w;
+}
+function bindActs() {
+  document.querySelectorAll("button.act").forEach(b => b.onclick = () => {
+    const tr = $("#af-" + CSS.escape(b.dataset.code)); tr.hidden = !tr.hidden; const td = tr.firstElementChild; td.innerHTML = "";
+    td.appendChild(actForm({target: b.dataset.code, dept: b.dataset.dept, institution: b.dataset.inst}));
+  });
+}
+function facultyView() {
+  const res = Object.fromEntries(DASH.rows.map(r => [r.code, r]));
+  const depts = [...new Set(DASH.faculty.map(f => f.dept))].sort();
+  $("#view").innerHTML = `<div class="card"><div class="row" style="margin-bottom:12px">
+    <input class="ctl" id="fq" placeholder="Search name or code" style="flex:1;min-width:200px"><select class="ctl" id="fd"><option value="">All departments</option>${depts.map(d=>`<option>${esc(d)}</option>`).join("")}</select>
+    <select class="ctl" id="fr"><option value="">All results</option>${Object.entries(RES).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></div><div id="ft"></div>
+    <p class="muted small">"Check activity" opens the faculty member's LinkedIn posts and comments in a new tab. LinkedIn does not allow automatic reading of profiles, so this check is done by a person.</p></div>`;
+  const draw = () => { const q = $("#fq").value.toLowerCase(), d = $("#fd").value, r = $("#fr").value;
+    const list = DASH.faculty.filter(f => (!q || (f.name+f.code).toLowerCase().includes(q)) && (!d || f.dept === d) && (!r || (res[f.code]||{}).result === r));
+    $("#ft").innerHTML = list.length ? `<table><tr><th>Code</th><th>Name</th><th>Dept</th>${AS!=="hod"?"<th>Institution</th>":""}<th>Latest result</th><th>Pending</th><th class="n">Clicks</th><th>LinkedIn</th></tr>
+      ${list.map(f => { const x = res[f.code] || {}; return `<tr><td>${esc(f.code)}</td><td>${esc(f.name)}</td><td>${esc(f.dept)}</td>${AS!=="hod"?`<td class="small">${esc(INST[f.institution]||f.institution||"–")}</td>`:""}
+        <td>${x.result ? `<span class="chip ${esc(x.result)}">${RES[x.result]||esc(x.result)}</span>` : `<span class="muted small">–</span>`}</td>
+        <td class="small">${esc((x.missing||"").split(" ").filter(Boolean).map(t=>TASK[t]||t).join(", "))}</td><td class="n">${x.clicks ?? "–"}</td>
+        <td>${f.linkedin ? `<a href="${esc(liActivity(f.linkedin))}" target="_blank" rel="noopener">Check activity ↗</a>` : `<span class="muted small">Not given</span>`}</td></tr>`; }).join("")}</table>` : `<div class="empty">No faculty match.</div>`; };
+  ["#fq","#fd","#fr"].forEach(s => $(s).oninput = draw); draw();
+}
+function actionsView() {
+  const a = DASH.actions, F = facBy();
+  const who = {admin:"All follow-ups by HoDs, Principals and administrators.", principal:"Follow-ups by the HoDs of your institution, and your own.", hod:"Your own follow-ups. Your Principal and the management can see them."}[AS];
+  $("#view").innerHTML = `<div class="card"><h3>Follow-ups</h3><div class="sub">${who}</div>
+    ${a.length ? `<table><tr><th>When</th><th>By</th><th>About</th><th>Dept</th><th>Action</th><th>Note</th></tr>${a.map(x => `<tr><td class="small">${esc(String(x.timestamp).replace("T"," ").slice(0,16))}</td>
+      <td>${esc(String(x.by_name).replace(/\s*<.*>$/,""))}<div class="muted small">${esc(ROLE[x.by_role]||x.by_role)}</div></td><td>${esc(F[x.target] ? F[x.target].name + " (" + x.target + ")" : x.target)}</td>
+      <td>${esc(x.dept)}</td><td>${esc(x.action)}</td><td class="small">${esc(x.note)}</td></tr>`).join("")}</table>` : `<div class="empty">No follow-ups recorded yet.</div>`}</div>`;
+}
+function hodsView() {
+  const rows = rowsJoined(), list = DASH.hods || [];
+  $("#view").innerHTML = `<div class="card"><h3>HoDs of ${esc(INST[DASH.scope.institution]||DASH.scope.institution)}</h3>
+    ${list.length ? `<table><tr><th>HoD</th><th>Departments</th><th>Completion</th><th>HoD follow-ups</th><th></th></tr>${list.map((h,i) => {
+      const ds = String(h.depts).split(",").map(s=>s.trim()), mine = rows.filter(r => ds.includes(r.dept) && r.result !== "exempt"), p = mine.length ? Math.round(100*mine.filter(r=>r.result==="complete").length/mine.length) : null;
+      const acts = DASH.actions.filter(a => a.by_role === "hod" && String(a.by_name).includes("<" + String(h.email).toLowerCase() + ">")).length;
+      return `<tr><td><b>${esc(h.name)}</b><div class="muted small">${esc(h.email)}</div></td><td>${esc(h.depts)}</td><td>${p===null?"–":`<div class="row"><div class="bar"><i style="width:${p}%"></i></div>${p}%</div>`}</td><td class="n">${acts}</td>
+        <td><button class="btn ghost sm act" data-code="HoD ${esc(h.name)}" data-dept="${esc(ds[0])}" data-inst="${esc(DASH.scope.institution)}">Record</button></td></tr><tr hidden id="af-${esc("HoD " + h.name)}"><td colspan="5"></td></tr>`; }).join("")}</table>`
+      : `<div class="empty">No HoDs registered for your institution yet.</div>`}</div>`;
+  bindActs();
+}
+function verifyView() {
+  const P = DASH.pending || [], F = facBy();
+  $("#view").innerHTML = `<div class="card"><h3>Proofs waiting for confirmation</h3><div class="sub">Check each LinkedIn link against the college page, and each screenshot for today's creative.</div>
+    ${P.length ? `<table><tr><th>When</th><th>Faculty</th><th>Creative</th><th>Type</th><th>Proof</th><th></th></tr>${P.map(p => `<tr id="p${p.row}"><td class="small">${esc(String(p.timestamp).replace("T"," ").slice(0,16))}</td>
+      <td>${esc((F[p.code]||{}).name||p.code)}<div class="muted small">${esc(p.code)}</div></td><td>${esc(p.creative_id)}</td><td>${esc(TASK[p.type]||p.type)}</td>
+      <td>${/^https?:/.test(p.value) ? `<a href="${esc(p.value)}" target="_blank" rel="noopener">Open ↗</a>` : esc(p.value)}</td>
+      <td class="row"><button class="btn ok sm" data-r="${p.row}" data-s="${p.type==="linkedin"?"verified":"accepted"}">Confirm</button><button class="btn bad sm" data-r="${p.row}" data-s="rejected">Reject</button></td></tr>`).join("")}</table>` : `<div class="empty">Nothing waiting. All proofs are checked.</div>`}</div>`;
+  document.querySelectorAll("button[data-r]").forEach(b => b.onclick = async () => { b.disabled = true;
+    try { await api("verify_proof", {row: b.dataset.r, status: b.dataset.s}); $("#p" + b.dataset.r).remove(); toast("Saved"); DASH = null; } catch (e) { toast(e.message); b.disabled = false; } });
+}
+function creativesView() {
+  const C = DASH.creatives || [], today = new Date(Date.now() + 5.5*3600e3).toISOString().slice(0,10);
+  $("#view").innerHTML = `<div class="card"><h3>Release a creative</h3><div class="row">
+    <input class="ctl" id="cId" placeholder="Short ID, e.g. hack26" style="width:170px"><input class="ctl" id="cDate" type="date" value="${today}">
+    <input class="ctl" id="cTitle" placeholder="Title" style="flex:1;min-width:200px"></div>
+    <div class="row" style="margin-top:10px"><input class="ctl" id="cAsset" placeholder="Link to the creative (Drive / website)" style="flex:1;min-width:240px"><input class="ctl" id="cLi" placeholder="College LinkedIn post link (optional)" style="flex:1;min-width:240px"><button class="btn" id="cAdd">Release</button></div><div class="msg" id="cMsg"></div></div>
+    <div class="card"><h3>Recent creatives</h3>${C.length ? `<table><tr><th>Date</th><th>ID</th><th>Title</th><th>Links</th></tr>${C.map(c => `<tr><td>${esc(c.date)}</td><td>${esc(c.creative_id)}</td><td>${esc(c.title)}</td>
+      <td class="small"><a href="${esc(c.asset_url)}" target="_blank" rel="noopener">Creative</a>${c.linkedin_post_url ? ` · <a href="${esc(c.linkedin_post_url)}" target="_blank" rel="noopener">LinkedIn</a>` : ""}</td></tr>`).join("")}</table>` : `<div class="empty">None yet.</div>`}</div>`;
+  $("#cAdd").onclick = async () => { const m = $("#cMsg"); m.className = "msg"; m.textContent = "Saving…";
+    try { await api("add_creative", {id: $("#cId").value.trim(), date: $("#cDate").value, title: $("#cTitle").value.trim(), asset: $("#cAsset").value.trim(), linkedin: $("#cLi").value.trim()});
+      toast("Creative released"); await loadDash(true); creativesView(); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
+}
+function peopleView() {
+  const U = DASH.users || [];
+  $("#view").innerHTML = `<div class="card"><h3>Add or update an account</h3><div class="sub">Administrators, Principals and HoDs. Faculty are added in the faculty tab of the Google Sheet, with their college email and LinkedIn profile link.</div>
+    <div class="row"><input class="ctl" id="uEmail" placeholder="name@jnn.edu.in" style="width:230px"><input class="ctl" id="uNm" placeholder="Full name" style="width:200px">
+    <select class="ctl" id="uRl"><option value="hod">HoD</option><option value="principal">Principal</option><option value="admin">Administrator</option></select>
+    <select class="ctl" id="uIn">${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}<option value="ALL">All institutions</option></select>
+    <input class="ctl" id="uDp" placeholder="Departments (HoD), e.g. MBA or CSE,IT" style="width:230px"><button class="btn" id="uAdd">Save</button></div><div class="msg" id="uMsg"></div></div>
+    <div class="card"><h3>Accounts</h3>${U.length ? `<table><tr><th>Name</th><th>Email</th><th>Role</th><th>Institution</th><th>Departments</th></tr>${U.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc(ROLE[String(u.role).toLowerCase()]||u.role)}</td><td>${esc(INST[u.institution]||u.institution)}</td><td>${esc(u.depts)}</td></tr>`).join("")}</table>` : `<div class="empty">No accounts yet.</div>`}
+    <p class="muted small">vc@jnn.edu.in and research@jnn.edu.in are administrators by default.</p></div>`;
+  $("#uAdd").onclick = async () => { const m = $("#uMsg"); m.className = "msg"; m.textContent = "Saving…";
+    try { await api("save_user", {email: $("#uEmail").value, name: $("#uNm").value, role: $("#uRl").value, institution: $("#uIn").value, depts: $("#uDp").value}); toast("Account saved"); await loadDash(true); peopleView(); }
+    catch (e) { m.className = "msg err"; m.textContent = e.message; } };
+}
+
+/* ---------- PREVIEW MODE: made-up sample data, nothing is read from or saved to the real sheet ---------- */
+INST = {JNNIE:"J.N.N Institute of Engineering",JNNCAS:"J.N.N College of Arts and Science",KJNEC:"K.J.N Educational College"};
+const S = (() => {
+  const f = (code,name,dept,institution) => ({code,name,dept,institution,linkedin:"",email:code.toLowerCase()+"@example.org"});
+  const faculty = [f("MBA01","Sample Faculty A","MBA","JNNIE"),f("MBA02","Sample Faculty B","MBA","JNNIE"),f("MBA03","Sample Faculty C","MBA","JNNIE"),f("MBA04","Sample Faculty D","MBA","JNNIE"),
+    f("CSE01","Sample Faculty E","CSE","JNNIE"),f("CSE02","Sample Faculty F","CSE","JNNIE"),f("COM01","Sample Faculty G","BCom","JNNCAS"),f("COM02","Sample Faculty H","BCom","JNNCAS"),f("EDU01","Sample Faculty I","BEd","KJNEC"),f("EDU02","Sample Faculty J","BEd","KJNEC")];
+  const r = (code,result,missing,clicks) => ({code,result,missing,clicks});
+  const rows = [r("MBA01","complete","",9),r("MBA02","partial","wa_status",2),r("MBA03","nothing_done","linkedin wa_share wa_status",0),r("MBA04","pending_check","",4),r("CSE01","complete","",12),r("CSE02","complete","",6),
+    r("COM01","complete","",7),r("COM02","partial","linkedin",3),r("EDU01","complete","",5),r("EDU02","exempt","",0)];
+  const a = (t,by_role,by_name,dept,target,action,note) => ({timestamp:"2026-12-23T"+t+":00+05:30",date:"2026-12-23",by_role,by_name,dept,target,action,note,institution:"JNNIE"});
+  const actions = [a("20:40","admin","Sample Administrator <admin@example.org>","MBA","Principal / HoD, MBA","Instruction given","Review in Monday meeting"),a("20:25","principal","Sample Principal <principal@example.org>","MBA","HoD Sample HoD, MBA","Spoke to the HoD","Complete by tomorrow"),
+    a("20:10","hod","Sample HoD, MBA <hod@example.org>","MBA","MBA03","Phoned the faculty member","On exam duty, will post tonight")];
+  return {faculty,rows,actions};
+})();
+const SAMPLE_NAME = {admin:"Sample Administrator",principal:"Sample Principal",hod:"Sample HoD, MBA",faculty:"Sample Faculty B"};
+api = async (op, data = {}) => {
+  if (op === "me") return {me:{name:SAMPLE_NAME[AS],email:"sample@example.org",picture:"",roles:[{role:AS,institution:AS==="admin"?"ALL":"JNNIE",depts:["MBA"]}]}};
+  if (op === "faculty_home") { const link = new URL("./r/?c=sample&f=MBA02", location.href).href, home = "https://www.jnn.edu.in/";
+    return {code:"MBA02",creatives:[{id:"sample2",date:"2026-12-23",title:"Sample creative: National Hackathon",asset:home,linkedin_post:"",share_link:link,clicks:2,linkedin:"submitted",wa_status:""},
+      {id:"sample1",date:"2026-12-22",title:"Sample creative: Admissions Open",asset:home,linkedin_post:"",share_link:link,clicks:8,linkedin:"verified",wa_status:"accepted"}]}; }
+  if (op === "dashboard") {
+    const faculty = S.faculty.filter(f => AS === "admin" || (AS === "principal" ? f.institution === "JNNIE" : f.dept === "MBA")), codes = faculty.map(f => f.code);
+    return {as:AS,scope:{institution:AS==="admin"?"ALL":"JNNIE",depts:AS==="hod"?["MBA"]:[]},date:"2026-12-23",slot:"8pm",dates:[],faculty,rows:S.rows.filter(r => codes.includes(r.code)),
+      trend:[42,50,47,58,63,60].map((pct,i) => ({date:"2026-12-"+(18+i),pct})),actions:S.actions.filter(x => AS==="admin" || (AS==="principal" ? x.by_role!=="admin" : x.by_role==="hod")),
+      hods:[{name:"Sample HoD, MBA",email:"hod@example.org",depts:"MBA"},{name:"Sample HoD, CSE",email:"hod.cse@example.org",depts:"CSE"}],
+      pending:[{row:2,timestamp:"2026-12-23T18:20:00+05:30",code:"MBA04",creative_id:"sample2",type:"linkedin",value:"Sample LinkedIn link"},{row:3,timestamp:"2026-12-23T18:22:00+05:30",code:"MBA04",creative_id:"sample2",type:"wa_status",value:"Sample screenshot"}],
+      creatives:[{creative_id:"sample2",date:"2026-12-23",title:"Sample creative: National Hackathon",asset_url:"https://www.jnn.edu.in/",linkedin_post_url:""}],
+      users:[{name:"Sample Principal",email:"principal@example.org",role:"principal",institution:"JNNIE",depts:""},{name:"Sample HoD, MBA",email:"hod@example.org",role:"hod",institution:"JNNIE",depts:"MBA"}]};
+  }
+  throw new Error("This is a preview, so nothing is saved.");
+};
+start = async () => {
+  $("#landing").hidden = true; $("#app").hidden = false; $("#userbox").hidden = false; $("#uPic").hidden = true;
+  const sel = $("#roleSel"); sel.innerHTML = Object.entries(ROLE).map(([k,v]) => `<option value="${k}">${v} view</option>`).join(""); sel.value = AS;
+  const go = () => { $("#uName").textContent = SAMPLE_NAME[AS]; route(); };
+  sel.onchange = () => { AS = sel.value; go(); }; go(); window.scrollTo(0, 0);
+};
+$("#signout").textContent = "Exit preview";
+$("#signout").onclick = () => { $("#app").hidden = true; $("#userbox").hidden = true; $("#landing").hidden = false; };
+$(".signin-card").innerHTML = `<h3>Preview the new website</h3><p>Choose a role to see its screens. In the final version, each person signs in with their college Google account.</p>
+  <div style="display:grid;gap:10px">${Object.entries(ROLE).map(([k,v]) => `<button class="btn${k==="admin"?"":" ghost"}" data-role="${k}">View as ${v}</button>`).join("")}</div><div class="note">All names and figures are made-up samples.</div>`;
+document.querySelectorAll("[data-role]").forEach(b => b.onclick = () => { AS = b.dataset.role; start(); });
+</script>
+</body>
+</html>
