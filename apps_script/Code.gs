@@ -246,7 +246,8 @@ function feed_() {
         });
       } catch (err) { /* the feed still shows everything else */ }
     });
-    if (videos.length) cache.put('yt', JSON.stringify(videos), 1800);
+    if (videos.length) { cache.put('yt', JSON.stringify(videos), 1800); props.setProperty('YT_LAST', JSON.stringify(videos)); }
+    else { videos = JSON.parse(props.getProperty('YT_LAST') || '[]'); cache.put('yt', JSON.stringify(videos), 900); }   // YouTube's feed is down: keep the last list, ask again in 15 minutes
   }
   const since = day_(-30);
   const added = readTab_('posts').filter(x => x.date >= since).map(x => ({ institution: x.institution, platform: x.platform, url: x.url, caption: x.caption, date: x.date }));
