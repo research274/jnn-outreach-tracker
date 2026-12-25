@@ -70,6 +70,7 @@ function doGet(e) {
   try {
     if (p.action === 'click') return recordClick_(p);
     if (p.action === 'read') { auth_(p.token); return json_({ rows: readTab_(p.tab) }); }
+    if (p.action === 'feed') return json_({ pages: pages_(), items: feed_() });   // public: only the colleges' own public posts
     if (p.action === 'config') return json_({ clientId: props.getProperty('GOOGLE_CLIENT_ID') || CLIENT_ID, institutions: INSTITUTIONS });
     return json_({ error: 'unknown action' });
   } catch (err) {
@@ -280,7 +281,7 @@ const OPS = {
     if (!Object.prototype.hasOwnProperty.call(INSTITUTIONS, String(b.institution))) throw new Error('choose the college');
     const have = {}; readTab_('posts').forEach(x => have[x.url] = 1);
     const rows = [], bad = [];
-    String(b.links || '').split(/\s+/).filter(Boolean).slice(0, 30).forEach(u => {
+    (String(b.links || '').replace(/&amp;/g, '&').match(/https?:\/\/[^\s"'<>]+/g) || []).slice(0, 30).forEach(u => {
       const pf = platform_(u);
       if (!pf) bad.push(u); else if (!have[u]) { have[u] = 1; rows.push({ timestamp: now_(), date: day_(0), institution: b.institution, platform: pf, url: u, caption: String(b.caption || '').slice(0, 160), by: me.email }); }
     });
