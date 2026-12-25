@@ -91,7 +91,11 @@ td.n,th.n{text-align:right}
 .idle{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:14px 18px;border-radius:12px;display:flex;gap:14px;align-items:center;z-index:60;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:calc(100vw - 30px)}
 .reg{max-width:640px;margin:26px auto}.reg label{display:block;margin-bottom:14px;font-weight:600;font-size:14px}.reg .ctl{width:100%;margin-top:5px;font-weight:400}.reg .two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 .scroll{overflow-x:auto}
-.feeds{display:grid;grid-template-columns:1fr 1fr;gap:18px}.feeds .card{margin:0}.feeds iframe{width:100%;height:440px;border:0;border-radius:10px;background:#fff}
+.feeds{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}.feeds .card{margin:0}.feeds iframe{width:100%;height:440px;border:0;border-radius:10px;background:#fff}
+.pages{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:8px;margin:0 0 16px}
+.pg{display:block;text-decoration:none;border-radius:10px;padding:10px 12px;color:#fff;font-weight:700;font-size:14px;line-height:1.35}.pg span{display:block;font-weight:500;font-size:12.5px;opacity:.95;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pg:hover{filter:brightness(1.1)}
+.pg.instagram{background:#A8326E}.pg.youtube{background:#B3121D}.pg.linkedin{background:#0A5CA8}.pg.x{background:#14171A}.pg.facebook{background:#2456B0}
+.feeds h4{margin:18px 0 8px;font-size:15px}.feeds .vids{grid-template-columns:1fr 1fr;gap:10px}.feeds .vid>div{padding:8px 10px;font-size:13px}.feeds .vid b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.feeds iframe.li{height:520px}
 .vids{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}.vid{border:1px solid var(--line);border-radius:12px;overflow:hidden;text-decoration:none;color:inherit;background:#fff;display:block}.vid img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}.vid>div{padding:10px 12px;font-size:14px}
 textarea.ctl{width:100%;min-height:110px;resize:vertical}
 footer{color:var(--muted);font-size:13px;padding:30px 0;text-align:center}
@@ -147,7 +151,7 @@ footer{color:var(--muted);font-size:13px;padding:30px 0;text-align:center}
       <div class="feature"><div class="ic">3</div><h4>Follow up where needed</h4><p>Reminders go out at 5 pm and 8 pm. HoDs record follow-ups, Principals see HoD actions, the management sees everything.</p></div>
     </div>
   </div></section>
-  <section class="section" style="padding-top:0"><div class="wrap"><h2>Latest from our colleges</h2><p class="lead">Straight from the official Instagram pages.</p><div class="feeds" id="landFeeds"></div></div></section>
+  <section class="section" style="padding-top:0"><div class="wrap"><h2>Latest from our colleges</h2><p class="lead">Instagram, YouTube, LinkedIn and X pages of J.N.N Institute of Engineering and J.N.N College of Arts and Science.</p><div class="feeds" id="landFeeds"></div></div></section>
   <section class="section" style="padding-top:0"><div class="wrap">
     <div class="grid4">
       <div class="feature"><h4>Faculty</h4><p>Today's creative, personal share link, proof upload and own progress.</p></div>
@@ -496,17 +500,29 @@ function registerView(w) {
 /* ---------- college pages ---------- */
 const IG = {JNNIE:"jnninstitute", JNNCAS:"jnncollege"}, IGN = {JNNIE:"J.N.N Institute of Engineering", JNNCAS:"J.N.N College of Arts and Science"};
 const PF = {instagram:"Instagram",linkedin:"LinkedIn",x:"X",youtube:"YouTube",facebook:"Facebook"};
-function igCards(pages) {
-  return Object.entries(IG).map(([k,u]) => { const p = (pages||[]).find(x => x.institution === k) || {};
-    return `<div class="card"><h3>${IGN[k]}</h3><iframe loading="lazy" src="https://www.instagram.com/${u}/embed/" title="Instagram posts of ${IGN[k]}" referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="row" style="margin-top:10px">${["instagram","linkedin","x","youtube"].filter(q => p[q] || q === "instagram").map(q => `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(p[q] || "https://www.instagram.com/" + u + "/")}">${PF[q]} ↗</a>`).join("")}</div></div>`; }).join("");
+const PAGES = [
+  {institution:"JNNIE", instagram:"https://www.instagram.com/jnninstitute/", youtube:"https://www.youtube.com/channel/UCbzxebRE40qBNxoy9Z7e97Q", linkedin:"https://www.linkedin.com/school/jnninstitute/", x:"https://x.com/jnninstitute"},
+  {institution:"JNNCAS", instagram:"https://www.instagram.com/jnncollege/", youtube:"https://www.youtube.com/channel/UCg3Rt7HFXITERPCKBhEDeyA", linkedin:"", x:"https://x.com/jnncollege"}];
+const vidId = u => (String(u).match(/[?&]v=([\w-]{6,20})/) || [])[1];
+/** LinkedIn's own "Embed this post" address, and nothing else, may be shown in a frame. */
+const liEmbed = u => /^https:\/\/www\.linkedin\.com\/embed\/feed\/update\/urn:li:(share|ugcPost|activity):\d+(\?[\w=&-]*)?$/.test(u);
+/** One card per college: its four pages, Instagram feed, YouTube thumbnails and the latest LinkedIn post. */
+function collegeCards(d) {
+  return Object.entries(IG).map(([k,u]) => {
+    const p = Object.assign({}, PAGES.find(x => x.institution === k), (d && d.pages || []).find(x => x.institution === k) || {}), items = (d && d.items || []).filter(x => x.institution === k);
+    const vids = items.filter(x => x.platform === "youtube" && vidId(x.url)).slice(0, 4), li = items.find(x => liEmbed(x.url));
+    return `<div class="card"><h3>${IGN[k]}</h3><div class="pages">${["instagram","youtube","linkedin","x"].filter(q => p[q]).map(q => `<a class="pg ${q}" target="_blank" rel="noopener" href="${esc(p[q])}">${PF[q]} ↗<span>@${u}</span></a>`).join("")}</div>
+      <h4>Instagram</h4><iframe loading="lazy" src="https://www.instagram.com/${u}/embed/" title="Instagram posts of ${IGN[k]}" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      ${vids.length ? `<h4>YouTube</h4><div class="vids">${vids.map(v => `<a class="vid" href="${esc(v.url)}" target="_blank" rel="noopener"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${vidId(v.url)}/mqdefault.jpg"><div><b>${esc(v.caption)}</b><div class="muted small">${esc(v.date)}</div></div></a>`).join("")}</div>` : ""}
+      ${li ? `<h4>LinkedIn</h4><iframe class="li" loading="lazy" src="${esc(li.url)}" title="LinkedIn post of ${IGN[k]}"></iframe>` : ""}</div>`; }).join("");
 }
-$("#landFeeds").innerHTML = igCards();
+$("#landFeeds").innerHTML = collegeCards();
+fetch(API + "?action=feed").then(r => r.json()).then(d => { if (d.items && d.items.length) $("#landFeeds").innerHTML = collegeCards(d); }).catch(() => {});   // page links stay even if this fails
 async function feedView() {
-  const d = await api("feed"), vids = d.items.filter(x => x.platform === "youtube" && /[?&]v=([\w-]+)/.test(x.url)).slice(0, 8), rest = d.items.filter(x => !vids.includes(x));
-  $("#view").innerHTML = `<div class="feeds" style="margin-bottom:18px">${igCards(d.pages)}</div>
-    ${AS === "admin" ? `<div class="card"><h3>Add today's posts for the feed and the daily email</h3><div class="sub">Paste links of LinkedIn, X, Instagram or Facebook posts, one per line. YouTube videos are added automatically.</div><textarea class="ctl" id="pL" placeholder="https://www.linkedin.com/posts/…"></textarea><div class="row" style="margin-top:10px"><select class="ctl" id="pI">${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select><input class="ctl" id="pC" placeholder="Short title, e.g. Christmas celebrations" style="flex:1;min-width:200px"><button class="btn" id="pGo">Add posts</button></div><div class="msg" id="pM"></div></div>` : ""}
-    <div class="card"><h3>Posts to like, comment on and share</h3>${rest.length ? `<div class="scroll"><table><tr><th>Date</th><th>College</th><th>Page</th><th>Post</th></tr>${rest.map(x => `<tr><td>${esc(x.date)}</td><td class="small">${esc(INST[x.institution]||x.institution)}</td><td>${esc(PF[x.platform]||x.platform)}</td><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.caption || "Open post")} ↗</a></td></tr>`).join("")}</table></div>` : `<div class="empty">No posts added in the last 30 days.</div>`}</div>
-    ${vids.length ? `<div class="card"><h3>Latest YouTube videos</h3><div class="vids">${vids.map(v => `<a class="vid" href="${esc(v.url)}" target="_blank" rel="noopener"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${v.url.match(/[?&]v=([\w-]+)/)[1]}/mqdefault.jpg"><div><b>${esc(v.caption)}</b><div class="muted small">${esc(INST[v.institution]||"")} · ${esc(v.date)}</div></div></a>`).join("")}</div></div>` : ""}`;
+  const d = await api("feed"), rest = d.items.filter(x => x.platform !== "youtube");
+  $("#view").innerHTML = `<div class="feeds" style="margin-bottom:18px">${collegeCards(d)}</div>
+    ${AS === "admin" ? `<div class="card"><h3>Add today's posts for the feed and the daily email</h3><div class="sub">Paste links of LinkedIn, X, Instagram or Facebook posts, one per line. To show a LinkedIn post itself on the website, open the post's menu on LinkedIn, choose &quot;Embed this post&quot; and paste that code here. YouTube videos are added automatically.</div><textarea class="ctl" id="pL" placeholder="https://www.linkedin.com/posts/…"></textarea><div class="row" style="margin-top:10px"><select class="ctl" id="pI">${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select><input class="ctl" id="pC" placeholder="Short title, e.g. Christmas celebrations" style="flex:1;min-width:200px"><button class="btn" id="pGo">Add posts</button></div><div class="msg" id="pM"></div></div>` : ""}
+    <div class="card"><h3>Posts to like, comment on and share</h3>${rest.length ? `<div class="scroll"><table><tr><th>Date</th><th>College</th><th>Page</th><th>Post</th></tr>${rest.map(x => `<tr><td>${esc(x.date)}</td><td class="small">${esc(INST[x.institution]||x.institution)}</td><td>${esc(PF[x.platform]||x.platform)}</td><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.caption || "Open post")} ↗</a></td></tr>`).join("")}</table></div>` : `<div class="empty">No posts added in the last 30 days.</div>`}</div>`;
   if ($("#pGo")) $("#pGo").onclick = async () => { const m = $("#pM"); m.className = "msg"; m.textContent = "Saving…"; try { const x = await api("add_posts", {links: $("#pL").value, institution: $("#pI").value, caption: $("#pC").value}); toast(`${x.added} added${x.skipped ? `, ${x.skipped} not accepted` : ""}`); feedView(); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
 }
 
