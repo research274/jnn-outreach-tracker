@@ -61,7 +61,7 @@ select.role{border:1px solid var(--line);border-radius:10px;padding:7px 10px;bac
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
 .kpi b{display:block;font-size:28px;font-weight:700;color:var(--red-d);line-height:1.1}.kpi span{font-size:13px;color:var(--muted)}
 .kpi.hl{background:linear-gradient(135deg,var(--red),var(--red-d));color:#fff}.kpi.hl b{color:var(--gold)}.kpi.hl span{color:#f3dfe2}
-.card{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+.card{overflow-x:auto}table.wide{min-width:980px}table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:600;background:#FBFAF7}
 td.n,th.n{text-align:right}
@@ -87,6 +87,8 @@ td.n,th.n{text-align:right}
 .spark{width:100%;height:70px}
 .loading{display:flex;align-items:center;gap:10px;color:var(--muted);padding:40px;justify-content:center}
 .spin{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:s 0.8s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+.warn{background:#FDECEC;border:1px solid #E3A3A3;color:#7E1020;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px}.chip.flagged{background:#FBD9D9;color:#8E1020}
+.proof{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}.pfx{display:inline-block;color:#fff;border-radius:6px;padding:2px 8px;font-weight:700;background:#5D6675}.pfx.instagram{background:#A8326E}.pfx.youtube{background:#B3121D}.pfx.linkedin{background:#0A5CA8}.pfx.x{background:#14171A}
 .idle{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:14px 18px;border-radius:12px;display:flex;gap:14px;align-items:center;z-index:60;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:calc(100vw - 30px)}
 .reg{max-width:640px;margin:26px auto}.reg label{display:block;margin-bottom:14px;font-weight:600;font-size:14px}.reg .ctl{width:100%;margin-top:5px;font-weight:400}.reg .two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 .scroll{overflow-x:auto}
@@ -100,7 +102,7 @@ textarea.ctl{width:100%;min-height:110px;resize:vertical}
 footer{color:var(--muted);font-size:13px;padding:30px 0;text-align:center}
 .toast{position:fixed;right:20px;bottom:20px;background:var(--ink);color:#fff;padding:12px 16px;border-radius:10px;box-shadow:var(--shadow);z-index:50;display:none}
 @media (max-width:900px){.hero .wrap,.cr{grid-template-columns:1fr}.grid3,.grid4{grid-template-columns:1fr 1fr}.kpis{grid-template-columns:repeat(2,1fr)}.hero h1{font-size:34px}.top .user .nm,.top .user .rl{display:none}}
-@media (max-width:700px){.grid3{grid-template-columns:minmax(0,1fr)!important}.minilogos{justify-content:center}.minilogos img{height:32px}.feeds,.reg .two{grid-template-columns:1fr}.user{gap:6px}.user img{display:none}.brand span:last-child{display:none}select.role{max-width:150px}}
+@media (max-width:700px){.cr{grid-template-columns:minmax(0,1fr)!important}.share{flex-wrap:wrap}.share .ctl{flex:1 1 100%}.task .what{min-width:0}.proof .btn.send{width:100%}.grid3{grid-template-columns:minmax(0,1fr)!important}.minilogos{justify-content:center}.minilogos img{height:32px}.feeds,.reg .two{grid-template-columns:1fr}.user{gap:6px}.user img{display:none}.brand span:last-child{display:none}select.role{max-width:150px}}
 @media (max-width:560px){.grid3,.grid4{grid-template-columns:1fr}table{font-size:13px}th,td{padding:7px}}
 </style>
 </head>
@@ -259,7 +261,7 @@ async function start() {
 function route() {
   $("#uRole").textContent = ROLE[AS];
   const tabs = AS === "faculty" ? [["home","My tasks"],["feed","College pages"]]
-    : AS === "admin" ? [["overview","Overview"],["faculty","Faculty"],["whatsapp","WhatsApp"],["linkedin","LinkedIn"],["feed","College pages"],["actions","Follow-ups"],["verify","Check proofs"],["creatives","Creatives"],["people","People"],["emails","Emails"]]
+    : AS === "admin" ? [["overview","Overview"],["faculty","Faculty"],["whatsapp","WhatsApp"],["linkedin","LinkedIn"],["feed","College pages"],["actions","Follow-ups"],["verify","Check proofs"],["creatives","Tasks"],["people","People"],["emails","Emails"]]
     : AS === "principal" ? [["overview","Overview"],["faculty","Faculty"],["whatsapp","WhatsApp"],["linkedin","LinkedIn"],["hods","HoDs"],["actions","Follow-ups"],["feed","College pages"]]
     : [["overview","Overview"],["faculty","Faculty"],["whatsapp","WhatsApp"],["linkedin","LinkedIn"],["actions","My follow-ups"],["feed","College pages"]];
   $("#tabs").innerHTML = tabs.map(([k,l]) => `<button data-k="${k}">${l}</button>`).join("");
@@ -283,49 +285,70 @@ async function facultyHome() {
   const d = await api("faculty_home");
   const pr = d.profile || {}, mine = `<div class="card"><h3>My details</h3><div class="sub">Your code: ${esc(d.code)}</div><div class="row"><input class="ctl" id="myPh" placeholder="Mobile number" value="${esc(pr.phone)}" style="width:190px"><input class="ctl" id="myLi" placeholder="https://www.linkedin.com/in/your-name" value="${esc(pr.linkedin)}" style="flex:1;min-width:220px"><button class="btn ghost" id="mySave">Save</button></div><div class="msg" id="myMsg"></div></div>`;
   const bindMine = () => $("#mySave").onclick = async () => { const m = $("#myMsg"); m.className = "msg"; m.textContent = "Saving…"; try { await api("save_profile", {phone: $("#myPh").value, linkedin: $("#myLi").value}); m.className = "msg okm"; m.textContent = "Saved."; } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
-  if (!d.creatives.length) { $("#view").innerHTML = `<div class="card empty">No creative has been released in the last two weeks. You'll see the next one here.</div>` + mine; bindMine(); return; }
-  const today = d.creatives[0];
-  const chip = s => s ? `<span class="chip ${esc(s)}">${esc(s === "submitted" ? "Waiting for PR desk" : s[0].toUpperCase() + s.slice(1))}</span>` : `<span class="chip missing">Not yet</span>`;
-  const waText = encodeURIComponent(`${today.title}\n${today.share_link}`);
-  const doneLI = today.linkedin && today.linkedin !== "rejected", doneST = today.wa_status && today.wa_status !== "rejected";
-  $("#view").innerHTML = `
-  <div class="card"><div class="cr">
-    <div>
-      <div class="muted small">Creative of ${esc(today.date)} · ID ${esc(today.id)}</div>
-      <h2 class="title">${esc(today.title)}</h2>
-      <div class="row" style="margin:10px 0 16px">
-        <a class="btn" href="${esc(today.asset)}" target="_blank" rel="noopener">Open the creative</a>
-        ${today.linkedin_post ? `<a class="btn ghost" href="${esc(today.linkedin_post)}" target="_blank" rel="noopener">Open the college LinkedIn post</a>` : ""}
-      </div>
+  if (!d.creatives.length) { $("#view").innerHTML = `<div class="card empty">No task yet. New college posts appear here as your tasks.</div>` + mine; bindMine(); return; }
+  const lab = {submitted:"Waiting for PR desk",verified:"Verified",accepted:"Accepted",rejected:"Not accepted",flagged:"Flagged"};
+  const chip = s => s ? `<span class="chip ${esc(s)}">${esc(lab[s] || s)}</span>` : `<span class="chip missing">Not yet</span>`;
+  const ok = s => s && s !== "rejected" && s !== "flagged", whole = c => ok(c.linkedin) && c.clicks && ok(c.wa_status);
+  const newest = d.creatives[0].date, picked = d.creatives.filter(c => c.id === facultyHome.pick), top = d.creatives.filter(c => c.date === newest && !picked.includes(c)), list = picked.concat(top), left = top.concat(picked).filter(c => !whole(c)).length;
+  const note = (x, st) => (x && x.flag ? `<div class="warn" role="alert"><b>⚠ ${esc(x.flag.split(". ")[0])}.</b> ${esc(x.flag.split(". ").slice(1).join(". "))} ${st === "wa_status" ? "Please put today's post on your Status and send a new screenshot." : "Please send the link of a new post."}</div>` : "") + (x && x.sent ? `<div class="muted small">Sent on ${esc(x.sent)}${x.taken ? ` · ${st === "wa_status" ? "photo" : "post"} dated ${esc(x.taken)}` : ""}</div>` : "");
+  const card = c => { const dl = ok(c.linkedin), ds = ok(c.wa_status), wa = encodeURIComponent(`${c.title}\n${c.share_link}`);
+    return `<div class="card tcard" data-id="${esc(c.id)}"><div class="cr"><div>
+      <div class="muted small">${c.platform ? `<span class="pfx ${esc(c.platform)}">${esc(PF[c.platform] || c.platform)}</span> ` : ""}Task of ${esc(c.date)}</div>
+      <h2 class="title">${esc(c.title)}</h2>
+      <div class="row" style="margin:10px 0 16px"><a class="btn" href="${esc(c.asset)}" target="_blank" rel="noopener">Open the post</a>${c.linkedin_post && c.linkedin_post !== c.asset ? `<a class="btn ghost" href="${esc(c.linkedin_post)}" target="_blank" rel="noopener">Open the college LinkedIn post</a>` : ""}</div>
       <div class="muted small">Your personal share link (each click is counted for you)</div>
-      <div class="share"><input class="ctl" id="shareLink" readonly value="${esc(today.share_link)}"><button class="btn ghost sm" id="copyLink">Copy</button>
-        <a class="btn gold sm" href="https://wa.me/?text=${waText}" target="_blank" rel="noopener">Share on WhatsApp</a></div>
-    </div>
-    <div>
-      <div class="task ${doneLI?"done":""}"><div class="num">${doneLI?"✓":"1"}</div><div class="what"><b>LinkedIn repost or comment</b><span>Repost the college post or comment on a student post</span></div>${chip(today.linkedin)}</div>
-      <div class="task ${today.clicks?"done":""}"><div class="num">${today.clicks?"✓":"2"}</div><div class="what"><b>WhatsApp share</b><span>${today.clicks} click${today.clicks===1?"":"s"} on your link so far</span></div>${today.clicks?`<span class="chip complete">Done</span>`:`<span class="chip missing">Not yet</span>`}</div>
-      <div class="task ${doneST?"done":""}"><div class="num">${doneST?"✓":"3"}</div><div class="what"><b>WhatsApp Status</b><span>Put the creative on your Status and upload a screenshot</span></div>${chip(today.wa_status)}</div>
-    </div>
-  </div></div>
-  <div class="card"><h3>Send your proof</h3>
-    <div class="grid3" style="grid-template-columns:1.3fr 1fr auto;align-items:end">
-      <label><div class="small muted">LinkedIn post or comment link</div><input class="ctl" id="liUrl" style="width:100%" placeholder="https://www.linkedin.com/feed/update/…"></label>
-      <label class="drop" id="drop"><input type="file" id="shot" accept="image/*" hidden><span id="dropTxt">Tap to add your Status screenshot</span></label>
-      <button class="btn" id="sendProof">Send proof</button>
-    </div><div class="msg" id="proofMsg"></div>
-  </div>
-  <div class="card"><h3>Last two weeks</h3><table><tr><th>Date</th><th>Creative</th><th>LinkedIn</th><th class="n">WhatsApp clicks</th><th>Status</th></tr>
-    ${d.creatives.map(c => `<tr><td>${esc(c.date)}</td><td>${esc(c.title)}</td><td>${chip(c.linkedin)}</td><td class="n">${c.clicks}</td><td>${chip(c.wa_status)}</td></tr>`).join("")}</table></div>` + mine;
+      <div class="share"><input class="ctl sl" readonly value="${esc(c.share_link)}" aria-label="Your share link"><button class="btn ghost sm cp">Copy</button><a class="btn gold sm" href="https://wa.me/?text=${wa}" target="_blank" rel="noopener">Share on WhatsApp</a></div>
+    </div><div>
+      <div class="task ${dl?"done":""}"><div class="num">${dl?"✓":"1"}</div><div class="what"><b>LinkedIn repost or comment</b><span>Repost the college post, or share this one on your LinkedIn</span></div>${chip(c.linkedin)}</div>${note(c.li_info,"linkedin")}
+      <div class="task ${c.clicks?"done":""}"><div class="num">${c.clicks?"✓":"2"}</div><div class="what"><b>WhatsApp share</b><span>${c.clicks} click${c.clicks===1?"":"s"} on your link so far</span></div>${c.clicks?`<span class="chip complete">Done</span>`:`<span class="chip missing">Not yet</span>`}</div>
+      <div class="task ${ds?"done":""}"><div class="num">${ds?"✓":"3"}</div><div class="what"><b>WhatsApp Status</b><span>Put the post on your Status and upload a screenshot</span></div>${chip(c.wa_status)}</div>${note(c.st_info,"wa_status")}
+    </div></div>
+    ${dl && ds ? "" : `<div class="proof"><b>Send your proof</b><div class="grid3" style="grid-template-columns:1.3fr 1fr auto;align-items:end;margin-top:8px">
+      <label><div class="small muted">LinkedIn post or comment link</div><input class="ctl li" style="width:100%" placeholder="https://www.linkedin.com/feed/update/…"></label>
+      <label class="drop"><input type="file" class="shot" accept="image/*" hidden><span class="dt">Tap to add your Status screenshot</span></label>
+      <button class="btn send">Send proof</button></div><div class="msg pm"></div><div class="muted small">Send the original screenshot from today. Old or repeated photos are flagged at once.</div></div>`}</div>`; };
+  const rest = d.creatives.filter(c => !list.includes(c));
+  $("#view").innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">${newest === d.today ? "Today's tasks" : "Latest tasks"}</h2><div class="muted">${left ? `${left} of ${list.length} still to finish` : "All finished. Thank you!"}</div></div>
+    ${list.map(card).join("")}
+    ${rest.length ? `<div class="card"><h3>Earlier tasks</h3><div class="scroll"><table><tr><th>Date</th><th>Post</th><th>LinkedIn</th><th class="n">WhatsApp clicks</th><th>Status</th><th></th></tr>${rest.map(c => `<tr><td>${esc(c.date)}</td><td>${esc(c.title)}</td><td>${chip(c.linkedin)}</td><td class="n">${c.clicks}</td><td>${chip(c.wa_status)}</td><td><button class="btn ghost sm op" data-id="${esc(c.id)}">Open</button></td></tr>`).join("")}</table></div></div>` : ""}` + mine;
   bindMine();
-  $("#copyLink").onclick = () => { navigator.clipboard.writeText(today.share_link); toast("Link copied"); };
-  let shot = null;
-  $("#shot").onchange = async e => { const f = e.target.files[0]; if (!f) return; shot = await shrink(f); $("#drop").classList.add("has"); $("#dropTxt").textContent = "✓ " + f.name; };
-  $("#sendProof").onclick = async () => {
-    const m = $("#proofMsg"); m.className = "msg"; m.textContent = "Sending…";
-    try { await api("submit_proof", {creative_id: today.id, linkedin_url: $("#liUrl").value.trim(), screenshot: shot});
-      m.className = "msg okm"; m.textContent = "Thank you. The PR desk will confirm it."; setTimeout(facultyHome, 1200); }
-    catch (e) { m.className = "msg err"; m.textContent = e.message; }
-  };
+  document.querySelectorAll(".op").forEach(b => b.onclick = () => { facultyHome.pick = b.dataset.id; facultyHome().then(() => window.scrollTo(0, 0)); });
+  document.querySelectorAll(".tcard").forEach(el => {
+    const q = x => el.querySelector(x); let shot = null;
+    q(".cp").onclick = () => { navigator.clipboard.writeText(q(".sl").value); toast("Link copied"); };
+    if (!q(".send")) return;
+    q(".shot").onchange = async e => { const f = e.target.files[0]; if (!f) return; q(".dt").textContent = "Reading the photo…";
+      try { const about = await aboutPhoto(f); shot = Object.assign(await shrink(f), about); el.querySelector(".drop").classList.add("has"); q(".dt").textContent = "✓ " + f.name + (about.taken ? `, dated ${about.taken}` : ""); }
+      catch (x) { shot = null; q(".dt").textContent = "This photo could not be read. Please choose another."; } };
+    q(".send").onclick = async () => { const m = q(".pm"); m.className = "msg pm"; m.textContent = "Checking and sending…"; q(".send").disabled = true;
+      try { const x = await api("submit_proof", {creative_id: el.dataset.id, linkedin_url: q(".li").value.trim(), screenshot: shot}), bad = x.statuses.filter(z => z.status === "flagged");
+        toast(bad.length ? bad[0].flag.split(". ")[0] : "Sent. The PR desk will confirm it."); await facultyHome(); }
+      catch (e) { m.className = "msg pm err"; m.textContent = e.message; q(".send").disabled = false; } };
+  });
+}
+/** Reads the date a photo was taken and its fingerprints, on the person's own device, before the photo is made smaller. */
+async function aboutPhoto(f) {
+  const buf = await f.arrayBuffer(), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+  const out = {sha: hex(await crypto.subtle.digest("SHA-256", buf)), look: "", taken: "", how: ""};
+  // 1. date written inside the photo by the camera or phone; 2. date in the file name; 3. date of the file
+  const n = buf.byteLength, part = new TextDecoder("latin1").decode(new Uint8Array(buf, 0, Math.min(n, 400000))) + (n > 400000 ? new TextDecoder("latin1").decode(new Uint8Array(buf, Math.max(400000, n - 60000))) : "");
+  const good = m => +m[1] >= 2005 && +m[1] <= 2099 && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31;
+  const inside = [...part.matchAll(/(20\d\d):(\d\d):(\d\d) (\d\d):(\d\d):\d\d/g), ...part.matchAll(/(?:CreateDate|DateCreated|DateTimeOriginal)[^0-9]{1,12}(20\d\d)-(\d\d)-(\d\d)T(\d\d):(\d\d)/g)].filter(good).map(m => `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}`).sort();
+  const nm = f.name.match(/(20\d\d)[-_.]?([01]\d)[-_.]?([0-3]\d)(?:[-_. ]|at|-WA|$|\D)*(?:([01]\d|2[0-3])[-_.:]?([0-5]\d))?/);
+  if (inside.length) { out.taken = inside[0]; out.how = "inside"; }
+  else if (nm && good(nm)) { out.taken = `${nm[1]}-${nm[2]}-${nm[3]}` + (nm[4] && !/WA\d/.test(f.name) ? ` ${nm[4]}:${nm[5]}` : ""); out.how = "name"; }
+  else if (f.lastModified > 1.1e12) { out.taken = new Date(f.lastModified + 5.5 * 3600e3).toISOString().slice(0, 16).replace("T", " "); out.how = "file"; }
+  const im = await createImageBitmap(f), c = document.createElement("canvas"); c.width = 17; c.height = 16;
+  const g = c.getContext("2d", {willReadFrequently: true}); g.imageSmoothingQuality = "high";
+  // reduce in steps so that small size changes do not matter
+  let w = im.width, h = im.height, src = im;
+  while (w > 68 && h > 64) { w = Math.max(68, w >> 1); h = Math.max(64, h >> 1); const t = document.createElement("canvas"); t.width = w; t.height = h; const tg = t.getContext("2d"); tg.imageSmoothingQuality = "high"; tg.drawImage(src, 0, 0, w, h); src = t; if (w === 68 || h === 64) break; }
+  g.drawImage(src, 0, 0, 17, 16);
+  const p = g.getImageData(0, 0, 17, 16).data, l = i => p[i*4]*.3 + p[i*4+1]*.59 + p[i*4+2]*.11; let bits = "";
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) bits += l(y*17+x) > l(y*17+x+1) + 2 ? "1" : "0";
+  out.look = bits.match(/.{4}/g).map(b => parseInt(b, 2).toString(16)).join("");
+  if ((bits.match(/1/g) || []).length < 12) out.look = "";       // almost blank picture: too little to compare
+  return out;
 }
 function shrink(file) {
   return new Promise((ok, no) => { const img = new Image(); img.onload = () => {
@@ -430,10 +453,10 @@ function hodsView() {
   bindActs();
 }
 function verifyView() {
-  const P = DASH.pending || [], F = facBy();
-  $("#view").innerHTML = `<div class="card"><h3>Proofs waiting for confirmation</h3><div class="sub">Check each LinkedIn link against the college page, and each screenshot for today's creative.</div>
-    ${P.length ? `<table><tr><th>When</th><th>Faculty</th><th>Creative</th><th>Type</th><th>Proof</th><th></th></tr>${P.map(p => `<tr id="p${p.row}"><td class="small">${esc(String(p.timestamp).replace("T"," ").slice(0,16))}</td>
-      <td>${esc((F[p.code]||{}).name||p.code)}<div class="muted small">${esc(p.code)}</div></td><td>${esc(p.creative_id)}</td><td>${esc(TASK[p.type]||p.type)}</td>
+  const P = (DASH.pending || []).slice().sort((a,b) => (b.status === "flagged") - (a.status === "flagged")), F = facBy(), CT = {}; (DASH.creatives || []).forEach(c => CT[c.creative_id] = c.title);
+  $("#view").innerHTML = `<div class="card"><h3>Proofs waiting for confirmation</h3><div class="sub">Red ones were flagged by the website as old or repeated. The faculty member has already been told. Confirm one only if the flag is wrong.</div>
+    ${P.length ? `<table class="wide"><tr><th>Sent</th><th>Faculty</th><th>Task</th><th>Type</th><th>Dated</th><th>Check</th><th>Proof</th><th></th></tr>${P.map(p => `<tr id="p${p.row}"><td class="small">${esc(String(p.timestamp).replace("T"," ").slice(0,16))}</td>
+      <td>${esc((F[p.code]||{}).name||p.code)}<div class="muted small">${esc(p.code)}</div></td><td>${esc(CT[p.creative_id]||p.creative_id)}</td><td>${esc(TASK[p.type]||p.type)}</td><td class="small">${esc(p.taken_on||"Not known")}</td><td class="small">${p.status === "flagged" ? `<div class="warn" style="margin:0">⚠ ${esc(p.flag)}</div>` : p.flag ? esc(p.flag) : p.taken_on ? `<span class="chip complete">No problem found</span>` : `<span class="muted">Not checked</span>`}</td>
       <td>${/^https?:/.test(p.value) ? `<a href="${esc(p.value)}" target="_blank" rel="noopener">Open ↗</a>` : esc(p.value)}</td>
       <td class="row"><button class="btn ok sm" data-r="${p.row}" data-s="${p.type==="linkedin"?"verified":"accepted"}">Confirm</button><button class="btn bad sm" data-r="${p.row}" data-s="rejected">Reject</button></td></tr>`).join("")}</table>` : `<div class="empty">Nothing waiting. All proofs are checked.</div>`}</div>`;
   document.querySelectorAll("button[data-r]").forEach(b => b.onclick = async () => { b.disabled = true;
@@ -443,12 +466,12 @@ function creativesView() {
   const C = DASH.creatives || [], today = new Date(Date.now() + 5.5*3600e3).toISOString().slice(0,10);
   $("#view").innerHTML = `<div class="card"><h3>Release a creative</h3><div class="row">
     <input class="ctl" id="cId" placeholder="Short ID, e.g. hack26" style="width:170px"><input class="ctl" id="cDate" type="date" value="${today}">
-    <input class="ctl" id="cTitle" placeholder="Title" style="flex:1;min-width:200px"></div>
+    <input class="ctl" id="cTitle" placeholder="Title" style="flex:1;min-width:200px"><select class="ctl" id="cInst"><option value="ALL">All colleges</option>${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></div>
     <div class="row" style="margin-top:10px"><input class="ctl" id="cAsset" placeholder="Link to the creative (Drive / website)" style="flex:1;min-width:240px"><input class="ctl" id="cLi" placeholder="College LinkedIn post link (optional)" style="flex:1;min-width:240px"><button class="btn" id="cAdd">Release</button></div><div class="msg" id="cMsg"></div></div>
-    <div class="card"><h3>Recent creatives</h3>${C.length ? `<table><tr><th>Date</th><th>ID</th><th>Title</th><th>Links</th></tr>${C.map(c => `<tr><td>${esc(c.date)}</td><td>${esc(c.creative_id)}</td><td>${esc(c.title)}</td>
+    <div class="card"><h3>Recent tasks</h3>${C.length ? `<table><tr><th>Date</th><th>For</th><th>Title</th><th>Links</th></tr>${C.map(c => `<tr><td>${esc(c.date)}</td><td class="small">${esc(INST[c.institution] || "All colleges")}</td><td>${esc(c.title)}</td>
       <td class="small"><a href="${esc(c.asset_url)}" target="_blank" rel="noopener">Creative</a>${c.linkedin_post_url ? ` · <a href="${esc(c.linkedin_post_url)}" target="_blank" rel="noopener">LinkedIn</a>` : ""}</td></tr>`).join("")}</table>` : `<div class="empty">None yet.</div>`}</div>`;
   $("#cAdd").onclick = async () => { const m = $("#cMsg"); m.className = "msg"; m.textContent = "Saving…";
-    try { await api("add_creative", {id: $("#cId").value.trim(), date: $("#cDate").value, title: $("#cTitle").value.trim(), asset: $("#cAsset").value.trim(), linkedin: $("#cLi").value.trim()});
+    try { await api("add_creative", {id: $("#cId").value.trim(), date: $("#cDate").value, title: $("#cTitle").value.trim(), asset: $("#cAsset").value.trim(), linkedin: $("#cLi").value.trim(), institution: $("#cInst").value});
       toast("Creative released"); await loadDash(true); creativesView(); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
 }
 function peopleView() {
@@ -526,9 +549,9 @@ fetch(API + "?action=feed").then(r => r.json()).then(d => { if (d.items && d.ite
 async function feedView() {
   const d = await api("feed"), rest = d.items.filter(x => x.platform !== "youtube");
   $("#view").innerHTML = `<div class="feeds" style="margin-bottom:18px">${collegeCards(d)}</div>
-    ${AS === "admin" ? `<div class="card"><h3>Add today's posts for the feed and the daily email</h3><div class="sub">Paste links of LinkedIn, X, Instagram or Facebook posts, one per line. To show a LinkedIn post itself on the website, open the post's menu on LinkedIn, choose &quot;Embed this post&quot; and paste that code here. YouTube videos are added automatically.</div><textarea class="ctl" id="pL" placeholder="https://www.linkedin.com/posts/…"></textarea><div class="row" style="margin-top:10px"><select class="ctl" id="pI">${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select><input class="ctl" id="pC" placeholder="Short title, e.g. Christmas celebrations" style="flex:1;min-width:200px"><button class="btn" id="pGo">Add posts</button></div><div class="msg" id="pM"></div></div>` : ""}
+    ${AS === "admin" ? `<div class="card"><h3>Add a post as a task</h3><div class="sub">Paste links of Instagram, LinkedIn, X or Facebook posts, one per line. Each becomes a task for the faculty of that college at once, and they get an email. To show a LinkedIn post itself on the website, open the post's menu on LinkedIn, choose &quot;Embed this post&quot; and paste that code here. New YouTube videos become tasks by themselves.</div><textarea class="ctl" id="pL" placeholder="https://www.linkedin.com/posts/…"></textarea><div class="row" style="margin-top:10px"><select class="ctl" id="pI"><option value="ALL">All colleges</option>${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select><input class="ctl" id="pC" placeholder="Short title, e.g. Christmas celebrations" style="flex:1;min-width:200px"><button class="btn" id="pGo">Add posts</button></div><div class="msg" id="pM"></div></div>` : ""}
     <div class="card"><h3>Posts to like, comment on and share</h3>${rest.length ? `<div class="scroll"><table><tr><th>Date</th><th>College</th><th>Page</th><th>Post</th></tr>${rest.map(x => `<tr><td>${esc(x.date)}</td><td class="small">${esc(INST[x.institution]||x.institution)}</td><td>${esc(PF[x.platform]||x.platform)}</td><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.caption || "Open post")} ↗</a></td></tr>`).join("")}</table></div>` : `<div class="empty">No posts added in the last 30 days.</div>`}</div>`;
-  if ($("#pGo")) $("#pGo").onclick = async () => { const m = $("#pM"); m.className = "msg"; m.textContent = "Saving…"; try { const x = await api("add_posts", {links: $("#pL").value, institution: $("#pI").value, caption: $("#pC").value}); toast(`${x.added} added${x.skipped ? `, ${x.skipped} not accepted` : ""}`); feedView(); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
+  if ($("#pGo")) $("#pGo").onclick = async () => { const m = $("#pM"); m.className = "msg"; m.textContent = "Saving…"; try { const x = await api("add_posts", {links: $("#pL").value, institution: $("#pI").value, caption: $("#pC").value}); toast(`${x.tasks} new task${x.tasks === 1 ? "" : "s"}${x.mailed ? `, ${x.mailed} emailed` : ""}${x.skipped ? `, ${x.skipped} link not accepted` : ""}`); DASH = null; feedView(); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
 }
 
 /* ---------- WhatsApp and LinkedIn activity ---------- */
@@ -563,12 +586,13 @@ async function linkedinView() {
 /* ---------- emails ---------- */
 async function emailsView() {
   const d = await api("email_info");
-  $("#view").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Daily emails are ${d.on ? "ON" : "OFF"}</h3><button class="btn ${d.on ? "bad" : "ok"}" id="eS">${d.on ? "Turn off" : "Turn on for everyone"}</button></div>
-    <p>Sent from research@jnn.edu.in to ${d.recipients} registered ${d.recipients === 1 ? "person" : "people"}, Monday to Saturday.</p>
-    <table><tr><th>Time</th><th>Email</th><th>Who gets it</th></tr><tr><td>About 10 am</td><td>New college posts and the day's creative</td><td>Everyone registered</td></tr><tr><td>About 5 pm</td><td>Reminder of pending tasks</td><td>Faculty with something pending</td></tr><tr><td>About 8 pm</td><td>Final reminder</td><td>Faculty with something pending</td></tr><tr><td>About 8 am</td><td>Report on the last working day</td><td>HoDs, Principals and administrators</td></tr></table>
-    <div class="row" style="margin-top:14px"><button class="btn ghost" id="eT">Send a test to me only</button><span class="small muted">${d.left} emails can still be sent today.${d.timers < 4 ? " The daily timers are not set up yet." : ""}</span></div><div class="msg" id="eM"></div></div>`;
+  $("#view").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Task emails to faculty are ${d.on ? "ON" : "OFF"}</h3><button class="btn ${d.on ? "bad" : "ok"}" id="eS">${d.on ? "Turn off" : "Turn on"}</button></div>
+    <p>Sent from research@jnn.edu.in to ${d.recipients} registered faculty, Monday to Saturday. Reports to HoDs, Principals and administrators are <b>${d.reports ? "ON" : "OFF"}</b>. <button class="btn ghost sm" id="eR">${d.reports ? "Turn reports off" : "Turn reports on"}</button></p>
+    <table><tr><th>Time</th><th>Email</th><th>Who gets it</th></tr><tr><td>About 10 am</td><td>Today's tasks, with each person's own share links</td><td>Faculty</td></tr><tr><td>During the day</td><td>New task, when a new post is found or added</td><td>Faculty of that college</td></tr><tr><td>About 5 pm</td><td>Reminder of pending tasks</td><td>Faculty with something pending</td></tr><tr><td>About 8 pm</td><td>Final reminder</td><td>Faculty with something pending</td></tr><tr><td>About 8 am</td><td>Report on the last working day</td><td>HoDs, Principals and administrators</td></tr></table>
+    <div class="row" style="margin-top:14px"><button class="btn ghost" id="eT">Send a test to me only</button><span class="small muted">${d.left} emails can still be sent today.${d.timers < 5 ? " The daily timers are not set up yet." : ""}</span></div><div class="msg" id="eM"></div></div>`;
   const run = async (op, data, ok) => { const m = $("#eM"); m.className = "msg"; m.textContent = "Please wait…"; try { await api(op, data); toast(ok); emailsView(); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
   $("#eT").onclick = () => run("email_test", {}, "Test sent. Check your inbox.");
+  $("#eR").onclick = () => run("email_switch", {what: "reports", on: !d.reports}, d.reports ? "Reports turned off" : "Reports turned on");
   $("#eS").onclick = () => run("email_switch", {on: !d.on}, d.on ? "Emails turned off" : "Emails turned on");
 }
 
