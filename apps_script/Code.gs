@@ -9,7 +9,7 @@
  * Sheet tabs (row 1 = headers):
  *   faculty    code, name, dept, email, phone, linkedin, hod_email, institution
  *   users      email, name, role (admin | principal | hod), institution, depts
- *   creatives  creative_id, date, title, asset_url, linkedin_post_url, institution, platform, added  (one row = one task)
+ *   creatives  creative_id, date, title, asset_url, linkedin_post_url, institution, platform, added, about  (one row = one task)
  *   proofs     timestamp, code, creative_id, type, value, status
  *   clicks     timestamp, code, creative_id, visitor
  *   shares     timestamp, code, creative_id  (the person confirmed sending the link on WhatsApp)
@@ -311,11 +311,11 @@ function feed_() {
         (r.getContentText().match(/<entry>[\s\S]*?<\/entry>/g) || []).slice(0, 6).forEach(e => {
           const g = t => ((e.match(new RegExp('<' + t + '>([\\s\\S]*?)</' + t + '>')) || [])[1] || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
           const id = g('yt:videoId');
-          if (/^[\w-]{6,20}$/.test(id)) videos.push({ institution: p.institution, platform: 'youtube', url: 'https://www.youtube.com/watch?v=' + id, caption: g('title').slice(0, 160), date: Utilities.formatDate(new Date(g('published')), TZ, 'yyyy-MM-dd') });
+          if (/^[\w-]{6,20}$/.test(id)) videos.push({ institution: p.institution, platform: 'youtube', url: 'https://www.youtube.com/watch?v=' + id, caption: g('title').slice(0, 160), about: g('media:description').slice(0, 400), date: Utilities.formatDate(new Date(g('published')), TZ, 'yyyy-MM-dd') });
         });
       } catch (err) { /* the feed still shows everything else */ }
     });
-    if (videos.length) { cache.put('yt', JSON.stringify(videos), 1800); props.setProperty('YT_LAST', JSON.stringify(videos)); }
+    if (videos.length) { cache.put('yt', JSON.stringify(videos), 1800); props.setProperty('YT_LAST', JSON.stringify(videos.map(v => Object.assign({}, v, { about: '' })))); }
     else { videos = JSON.parse(props.getProperty('YT_LAST') || '[]'); cache.put('yt', JSON.stringify(videos), 900); }   // YouTube's feed is down: keep the last list, ask again in 15 minutes
   }
   const since = day_(-30);
@@ -338,6 +338,8 @@ function taskDay_() {
   return day_(dow === '6' ? 2 : 1);
 }
 /** Turns college posts into tasks. Returns the new ones. */
+/** What the post says, apart from its title line. Used for the ready LinkedIn text. */
+function about_(x) { return String(x.about || String(x.caption || '').split('\n').slice(1).join('\n')).trim().slice(0, 600); }
 function makeTasks_(items) {
   if (!items.length) return [];
   const have = readTab_('creatives'), keys = {}, ids = {}, day = taskDay_(), out = [];
@@ -351,7 +353,7 @@ function makeTasks_(items) {
     ids[id] = 1;
     const emb = String(x.url).match(/linkedin\.com\/embed\/feed\/update\/(urn:li:\w+:\d+)/), url = emb ? 'https://www.linkedin.com/feed/update/' + emb[1] + '/' : x.url;
     const label = { instagram: 'Instagram', youtube: 'YouTube', linkedin: 'LinkedIn', x: 'X', facebook: 'Facebook' }[x.platform];
-    out.push({ creative_id: id, date: day, title: String(x.caption || '').split('\n')[0].trim().slice(0, 120) || 'New ' + label + ' post', asset_url: url, linkedin_post_url: x.platform === 'linkedin' ? url : '', institution: x.institution, platform: x.platform, added: day_(0) });
+    out.push({ creative_id: id, date: day, title: String(x.caption || '').split('\n')[0].trim().slice(0, 120) || 'New ' + label + ' post', asset_url: url, linkedin_post_url: x.platform === 'linkedin' ? url : '', institution: x.institution, platform: x.platform, added: day_(0), about: about_(x) });
   });
   appendRows_('creatives', out);
   return out;
@@ -444,7 +446,7 @@ const OPS = {
     (String(b.links || '').replace(/&amp;/g, '&').match(/https?:\/\/[^\s"'<>]+/g) || []).slice(0, 30).forEach(u => {
       if (/lnkd\.in\//i.test(u)) try { u = fullLink_(u); } catch (e) { console.error(e.message); }
       const pf = platform_(u);
-      if (!pf) bad.push(u); else if (!have[u]) { have[u] = 1; rows.push({ timestamp: now_(), date: day_(0), institution: b.institution, platform: pf, url: u, caption: String(b.caption || '').slice(0, 160), by: me.email }); }
+      if (!pf) bad.push(u); else if (!have[u]) { have[u] = 1; rows.push({ timestamp: now_(), date: day_(0), institution: b.institution, platform: pf, url: u, caption: String(b.caption || '').split('\n')[0].trim().slice(0, 160), about: String(b.about || '').slice(0, 600), by: me.email }); }
     });
     if (!rows.length) throw new Error(bad.length ? 'these are not links from the college pages: ' + bad.slice(0, 2).join(' ') : 'nothing new to add');
     appendRows_('posts', rows);
@@ -552,7 +554,7 @@ const OPS = {
     const clicks = readTab_('clicks').filter(c => c.code === r.code), shares = readTab_('shares').filter(c => c.code === r.code);
     const site = props.getProperty('SITE_URL') || SITE;
     return {
-      code: r.code, today: today, profile: { phone: mineRow.phone || '', linkedin: mineRow.linkedin || '' },
+      code: r.code, today: today, profile: { phone: mineRow.phone || '', linkedin: mineRow.linkedin || '', dept: mineRow.dept || '', institution: mineRow.institution || '' },
       deadline: '7:30 pm',
       creatives: creatives.map(c => {
         const mine = proofs.filter(p => p.creative_id === c.creative_id);
@@ -562,7 +564,7 @@ const OPS = {
           id: c.creative_id, date: c.date, title: c.title, asset: c.asset_url, linkedin_post: c.linkedin_post_url,
           share_link: site + 'r/?c=' + encodeURIComponent(c.creative_id) + '&f=' + encodeURIComponent(r.code),
           clicks: clicks.filter(k => k.creative_id === c.creative_id).length, shares: shares.filter(k => k.creative_id === c.creative_id).length,
-          platform: c.platform || '', linkedin: last('linkedin'), wa_status: last('wa_status'), li_info: info('linkedin'), st_info: info('wa_status')
+          platform: c.platform || '', institution: c.institution || 'ALL', about: c.about || '', linkedin: last('linkedin'), wa_status: last('wa_status'), li_info: info('linkedin'), st_info: info('wa_status')
         };
       })
     };
@@ -602,6 +604,10 @@ const OPS = {
       const bytes = Utilities.base64Decode(s.data);
       if (bytes.length > 6 * 1024 * 1024) throw new Error('screenshot too large (max 6 MB)');
       const c = checkPhoto_(r.code, cr, s, bytes, all);
+      if (!c.bad) {                                      // is it really the college post?
+        const w = checkWords_(readWords_(Utilities.newBlob(bytes, s.mime, 'words')), cr);
+        if (w.bad) { c.bad = true; c.text = w.text; } else if (w.text) c.text = [c.text, w.text].filter(Boolean).join(' ');
+      }
       const file = proofFolder_().createFile(Utilities.newBlob(bytes, s.mime, r.code + '_' + cid + '_' + ts.slice(0, 16).replace(/[:T]/g, '-') + '.' + s.mime.split('/')[1]));
       rows.push({ timestamp: ts, code: r.code, creative_id: cid, type: 'wa_status', value: file.getUrl(), status: c.bad ? 'flagged' : 'submitted', file_hash: c.hash, look: c.look, taken_on: c.on, flag: c.text });
     }
@@ -759,6 +765,30 @@ function onProofSubmit(e) {
 
 /* ------------------------------------------------------------------ helpers */
 
+/** Reads the words in a picture with Google Drive's text recognition. The temporary copy is removed at once; the words are not stored. Returns null if it could not be read. */
+function readWords_(blob) {
+  let id = '';
+  try {
+    id = Drive.Files.create({ name: 'temporary - reading a screenshot', mimeType: 'application/vnd.google-apps.document' }, blob, { ocrLanguage: 'en', fields: 'id' }).id;
+    const r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=text%2Fplain', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    return r.getResponseCode() === 200 ? r.getContentText() : null;
+  } catch (e) { console.error('reading screenshot: ' + e.message); return null; }
+  finally { if (id) try { Drive.Files.remove(id); } catch (e) { console.error('temporary copy: ' + e.message); } }
+}
+/** Compares the words in the screenshot with the college names, the share link and the title of the post. */
+function checkWords_(text, cr) {
+  if (text === null) return { bad: false, text: 'Please check the picture: its words could not be read automatically.' };
+  const flat = String(text).toLowerCase().replace(/[^a-z0-9]/g, ''), words = String(text).toLowerCase().split(/[^a-z0-9]+/);
+  const college = /jnn|kjn/.test(flat) || flat.indexOf('research274') >= 0;
+  const want = [...new Set(String(cr.title).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3 && !/^(from|with|this|that|your|post|video|college|institute|share|newest|page|instagram|linkedin|facebook|youtube)$/.test(w)))];
+  const hit = want.filter(w => words.indexOf(w) >= 0 || (w.length > 5 && flat.indexOf(w) >= 0)).length;
+  const post = flat.indexOf(String(cr.creative_id).toLowerCase().replace(/[^a-z0-9]/g, '')) >= 0 || (want.length > 0 && hit * 2 >= want.length);
+  if (!college) return { bad: true, text: 'Not a college post. The name J.N.N' + (post ? '' : ' or this post') + ' was not found in the screenshot.' };
+  const notes = [];
+  if (!post) notes.push('Please check: J.N.N is in the picture, but not the title of this post.');
+  if (!/\b(you|status|today|yesterday|just now|minutes? ago|hours? ago|views?|viewed|reply)\b/i.test(text)) notes.push('Please check: this does not look like a WhatsApp Status screen.');
+  return { bad: false, text: notes.join(' ') };
+}
 function proofFolder_() {
   const id = props.getProperty('PROOF_FOLDER_ID');
   if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* recreate below */ } }
@@ -789,7 +819,7 @@ function readTab_(tab) {
   }).filter(Boolean);
 }
 
-const EXTRA = { creatives: ['institution', 'platform', 'added'], proofs: ['file_hash', 'look', 'taken_on', 'flag'] };
+const EXTRA = { creatives: ['institution', 'platform', 'added', 'about'], proofs: ['file_hash', 'look', 'taken_on', 'flag'] };
 function appendRows_(tab, rows) {
   if (!rows.length) return;
   const sh = sheet_(tab);
