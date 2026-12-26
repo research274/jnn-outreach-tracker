@@ -60,8 +60,8 @@ const INSTITUTIONS = {
 /** Departments offered at registration, with the letters used in faculty codes. No commas inside a name. */
 const DEPTS = {
   JNNIE: { 'Artificial Intelligence and Data Science': 'ADS', 'Agricultural Engineering': 'AGR', 'Biomedical Engineering': 'BME', 'Computer Science and Engineering': 'CSE', 'CSE (Cybersecurity)': 'CYS', 'Electronics and Communication Engineering': 'ECE', 'Electronics (VLSI Design and Technology)': 'VLSI', 'Robotics and Automation': 'RA', 'MBA': 'MBA', 'Science and Humanities': 'SH' },
-  JNNCAS: { 'Commerce': 'COM', 'Computer Applications (BCA)': 'BCA', 'Computer Science': 'CS', 'Biochemistry': 'BIO', 'English': 'ENG', 'Management (BBA)': 'BBA' },
-  KJNEC: { 'Education (B.Ed)': 'EDU' }
+  JNNCAS: { 'Commerce': 'COM', 'Science': 'SCI', 'Mathematics': 'MAT', 'Humanities': 'HUM' },
+  KJNEC: { 'Education': 'EDU' }
 };
 const ROLE_LABEL = { admin: 'Administrator', principal: 'Principal', hod: 'HoD', faculty: 'Faculty' };
 
@@ -255,6 +255,9 @@ function profile_(v) {
 
 /** A signed-in college account that is not in the sheet asks to be added. An administrator approves it. */
 function register_(id, b) {
+  const own = { 'jnncollege.edu.in': 'JNNCAS', 'kjnec.in': 'KJNEC' }[id.email.split('@')[1]];
+  if (own) b.institution = own;                                   // these addresses belong to one college only
+  if (b.institution === 'KJNEC' && b.role !== 'principal') b.dept = 'Education';
   const name = String(b.name || '').trim().slice(0, 80), dept = String(b.dept || '').trim(), role = String(b.role || '');
   if (name.length < 3) throw new Error('enter your full name');
   if (['faculty', 'hod', 'principal'].indexOf(role) < 0) throw new Error('choose your role');
@@ -321,8 +324,8 @@ function postKey_(u) {
   const m = u.match(/instagram\.com\/(?:[\w.]+\/)?(?:p|reel|tv)\/([\w-]+)/i) || u.match(/(?:[?&]v=|youtu\.be\/|\/shorts\/)([\w-]{6,20})/) || u.match(/(?:activity|share|ugcPost)[:-](\d{15,20})/) || u.match(/\/status\/(\d+)/);
   return m ? m[1] : u.replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase();
 }
-/** Which tasks a faculty member gets. K.J.N has no page of its own yet, so its staff share the Engineering posts. */
-function taskFor_(c, inst) { return !c.institution || c.institution === 'ALL' || c.institution === inst || (inst === 'KJNEC' && c.institution === 'JNNIE'); }
+/** Which tasks a faculty member gets. K.J.N staff share both the Engineering and the Arts and Science posts. */
+function taskFor_(c, inst) { return !c.institution || c.institution === 'ALL' || c.institution === inst || inst === 'KJNEC'; }
 
 /** Turns college posts into today's tasks. Returns the new ones. */
 function makeTasks_(items) {
