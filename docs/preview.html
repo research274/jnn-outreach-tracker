@@ -87,7 +87,7 @@ td.n,th.n{text-align:right}
 .spark{width:100%;height:70px}
 .loading{display:flex;align-items:center;gap:10px;color:var(--muted);padding:40px;justify-content:center}
 .spin{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:s 0.8s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
-.btn.li-btn{background:#0A5CA8;color:#fff}.warn{background:#FDECEC;border:1px solid #E3A3A3;color:#7E1020;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px}.chip.flagged{background:#FBD9D9;color:#8E1020}
+.mbox{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:14px}.thumbs{display:flex;gap:8px;overflow-x:auto;margin-top:8px}.thumbs img{height:170px;border-radius:8px;border:1px solid var(--line)}.vidbox{margin-top:10px}.vidbox video{width:100%;max-height:260px;border-radius:8px;background:#000}.btn.li-btn{background:#0A5CA8;color:#fff}.warn{background:#FDECEC;border:1px solid #E3A3A3;color:#7E1020;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px}.chip.flagged{background:#FBD9D9;color:#8E1020}
 .proof{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}.pfx{display:inline-block;color:#fff;border-radius:6px;padding:2px 8px;font-weight:700;background:#5D6675}.pfx.instagram{background:#A8326E}.pfx.youtube{background:#B3121D}.pfx.linkedin{background:#0A5CA8}.pfx.x{background:#14171A}
 .idle{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:14px 18px;border-radius:12px;display:flex;gap:14px;align-items:center;z-index:60;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:calc(100vw - 30px)}
 .reg{max-width:640px;margin:26px auto}.reg label{display:block;margin-bottom:14px;font-weight:600;font-size:14px}.reg .ctl{width:100%;margin-top:5px;font-weight:400}.reg .two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
@@ -103,7 +103,25 @@ footer{color:var(--muted);font-size:13px;padding:30px 0;text-align:center}
 .toast{position:fixed;right:20px;bottom:20px;background:var(--ink);color:#fff;padding:12px 16px;border-radius:10px;box-shadow:var(--shadow);z-index:50;display:none}
 @media (max-width:900px){.hero .wrap,.cr{grid-template-columns:1fr}.grid3,.grid4{grid-template-columns:1fr 1fr}.kpis{grid-template-columns:repeat(2,1fr)}.hero h1{font-size:34px}.top .user .nm,.top .user .rl{display:none}}
 @media (max-width:700px){.cr{grid-template-columns:minmax(0,1fr)!important}.share{flex-wrap:wrap}.share .ctl{flex:1 1 100%}.task .what{min-width:0}.proof .btn.send{width:100%}.grid3{grid-template-columns:minmax(0,1fr)!important}.minilogos{justify-content:center}.minilogos img{height:32px}.feeds,.reg .two{grid-template-columns:1fr}.user{gap:6px}.user img{display:none}.brand span:last-child{display:none}select.role{max-width:150px}}
-@media (max-width:560px){.grid3,.grid4{grid-template-columns:1fr}table{font-size:13px}th,td{padding:7px}}
+@media (max-width:560px){.grid3,.grid4{grid-template-columns:1fr}}
+@media (max-width:760px){
+  input,select,textarea,.ctl{font-size:16px!important}                       /* smaller text makes iPhones zoom in */
+  .btn,.btn.sm{min-height:44px;display:inline-flex;align-items:center;justify-content:center}.btn[hidden],.sentq[hidden]{display:none}.row>.btn.sm{flex-shrink:0;white-space:nowrap}
+  .card{padding:16px}.wrap{padding-left:14px;padding-right:14px}
+  .tabs{position:sticky;top:0;z-index:20;background:var(--bg,#FAF8F4);margin:12px -14px 16px;padding:0 10px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{padding:13px 12px}
+  .minilogos{flex-wrap:nowrap;gap:10px;overflow:hidden}.minilogos img{height:26px;max-width:31%;object-fit:contain}
+  #view .card .row>.ctl{flex:1 1 100%;width:100%!important;max-width:100%}#view td .row>.ctl{flex:1 1 90px;width:auto!important}
+  .tcard .cr{display:flex;flex-direction:column;align-items:stretch;gap:0}.tcard .cr>div{display:contents}.tcard .cr>div:first-child>:nth-child(-n+2){order:-2}.tcard .cr>div:nth-child(2)>*{order:-1}.tcard .share .btn,.tcard .share~.row .btn,.mbox .btn{flex:1 1 auto}.lt~.row .btn{flex:1 1 45%}
+  .tcard .task{padding:10px 12px}.drop{padding:20px 12px;font-size:16px}.btn.send{min-height:50px;font-size:17px}
+  .kpis{grid-template-columns:1fr 1fr!important}.thumbs img{height:200px}
+  .stack,.stack tbody,.stack tr,.stack td{display:block;width:100%}.stack tr:has(>th){display:none}.stack,table.wide.stack{font-size:15px;min-width:0!important;table-layout:auto}
+  .stack tr:not([hidden]){border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 12px;background:#fff}.stack tr[hidden]{display:none}
+  .stack td{border:0;padding:6px 0;display:flex;gap:12px;justify-content:space-between;align-items:flex-start;text-align:right;overflow-wrap:anywhere}.stack td.n{text-align:right}
+  .stack td[data-l]:not([data-l=""])::before{content:attr(data-l);color:var(--muted);font-size:13px;text-align:left;flex:0 0 38%}
+  .stack td>.cv{min-width:0;flex:0 1 auto}.stack td:not([data-l]) .cv,.stack td[data-l=""] .cv{flex:1}.stack td[data-l=""] .cv>.btn{width:100%}.stack td[data-l=""] .cv.row>.btn,.stack td.row .cv>.btn{flex:1}.stack td.many{display:block;text-align:left}.stack td.many::before{display:block;margin-bottom:4px}
+  .stack td:not([data-l]),.stack td[data-l=""]{justify-content:stretch}.stack td:not([data-l])>.btn,.stack td[data-l=""]>.btn{flex:1}.stack td .warn{text-align:left}
+  #toast{left:14px;right:14px;bottom:18px;max-width:none}
+}
 </style>
 </head>
 <body>
@@ -266,11 +284,12 @@ function route() {
     : [["overview","Overview"],["faculty","Faculty"],["whatsapp","WhatsApp"],["linkedin","LinkedIn"],["actions","My follow-ups"],["feed","College pages"]];
   $("#tabs").innerHTML = tabs.map(([k,l]) => `<button data-k="${k}">${l}</button>`).join("");
   $("#tabs").querySelectorAll("button").forEach(b => b.onclick = () => show(b.dataset.k));
+  $("#tabs").insertAdjacentHTML("beforeend", `<button type="button" id="gd">Guide</button>`); $("#gd").onclick = () => window.open("guide.pdf", "_blank", "noopener");
   DASH = null; show(tabs[0][0]);
   if (AS === "admin") loadDash().then(() => { const n = (DASH && DASH.registrations || []).length, b = document.querySelector("#tabs button[data-k=people]"); if (n && b) b.textContent = `People (${n} new)`; }).catch(() => {});
 }
 async function show(k) {
-  TAB = k; $("#tabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.k === k));
+  TAB = k; $("#tabs").querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.k === k); if (b.dataset.k === k) b.scrollIntoView({block: "nearest", inline: "center"}); });
   $("#view").innerHTML = `<div class="loading"><div class="spin"></div>Loading…</div>`;
   try {
     if (k === "feed") return await feedView();
@@ -282,10 +301,23 @@ async function show(k) {
 
 /* ---------- faculty ---------- */
 const times = n => `${n} time${n === 1 ? "" : "s"}`;
+/** Hashtags of a post: first those the college used itself, then the college, the kind of post and its subject. Up to 9. */
+function hashTags(c, all, kind, fest) {
+  const T = [], add = t => { if (T.length < 9 && !T.some(x => x.toLowerCase() === t.toLowerCase())) T.push(t); }, own = (c.title + " " + c.about).match(/#[\p{L}\p{N}_]{3,40}/gu) || [];
+  own.slice(0, 4).forEach(add);
+  add({JNNIE:"#JNNInstituteOfEngineering", JNNCAS:"#JNNCollege", KJNEC:"#KJNEducationalCollege"}[c.institution] || "#JNNInstitutions");
+  if (kind === "fest") add("#" + fest.replace(/[^A-Za-z]/g, ""));
+  [[/hackathon/, "#Hackathon"], [/workshop/, "#Workshop"], [/seminar|webinar|guest lecture|lecture/, "#GuestLecture"], [/conference|symposium/, "#Conference"], [/placement|placed|offer letter/, "#CampusPlacement"], [/admission|apply now|enrol/, "#AdmissionsOpen"], [/ideathon|innovation|startup|start-up|incubat|entrepreneur/, "#Innovation"], [/artificial intelligence|machine learning|\bai\b/, "#ArtificialIntelligence"], [/data science/, "#DataScience"], [/cyber/, "#CyberSecurity"], [/robot/, "#Robotics"], [/vlsi|semiconductor|embedded/, "#Semiconductors"], [/\biot\b|internet of things/, "#IoT"], [/\bmba\b|management|business/, "#Management"], [/commerce|bcom|b\.com|account/, "#Commerce"], [/psycholog/, "#Psychology"], [/b\.?ed\b|teacher/, "#TeacherEducation"], [/sport|cricket|football|athlet|kabaddi/, "#CollegeSports"], [/\bnss\b|blood donation|volunteer|social service/, "#CommunityService"], [/yoga|wellness/, "#Wellness"], [/cultural|dance|music/, "#CampusCulture"], [/graduation|convocation/, "#Graduation"], [/research|journal|patent/, "#Research"], [/accredit|naac|\bnba\b/, "#QualityEducation"]].forEach(([x, t]) => { if (x.test(all)) add(t); });
+  ({fest: ["#Celebration", "#CampusLife", "#CollegeLife"], adm: ["#Admissions", "#FutureStudents", "#CollegeLife"], win: ["#ProudMoment", "#StudentSuccess", "#Achievement"], event: ["#StudentLife", "#Learning", "#SkillDevelopment"], gen: ["#CampusLife", "#StudentLife"]}[kind]).forEach(add);
+  add({JNNIE:"#EngineeringCollege", JNNCAS:"#ArtsAndScience", KJNEC:"#TeacherEducation"}[c.institution] || "#HigherEducation"); add("#JNNInstitutions"); add("#Education"); add("#Chennai");
+  return T;
+}
+/** Words read from a poster, without broken lines. */
+const cleanWords = t => String(t || "").split(/\n+/).map(x => x.replace(/[^\p{L}\p{N}\s.,:;&@%()'"\/#+-]/gu, "").replace(/\s+/g, " ").trim()).filter(x => { const w = x.split(" ").filter(y => /^[\p{L}\p{N}.,:&'()-]{3,}$/u.test(y)); return w.length && w.join("").length >= x.replace(/ /g, "").length * .7 && /[A-Za-z]{3}/.test(x); }).filter((x, i, a) => a.findIndex(y => y.toLowerCase() === x.toLowerCase()) === i);
 /** Writes a short LinkedIn text from the title and words of the post. Each person starts with a different version. It states only what the post itself says. */
 function liText(c, d, n) {
   const NAME = {JNNIE:"J.N.N Institute of Engineering", JNNCAS:"J.N.N College of Arts and Science", KJNEC:"K.J.N Educational College"}, G = NAME[c.institution] || "J.N.N Group of Institutions";
-  const none = /^(New (Instagram|YouTube|LinkedIn|X|Facebook) post|Share the newest post on )/i.test(c.title), T = none ? "" : c.title.replace(/#\S+/g, "").trim().replace(/[.\s]+$/, ""), all = (c.title + " " + c.about).toLowerCase();
+  const none = /^(New (Instagram|YouTube|LinkedIn|X|Facebook) post|Share the newest post on )/i.test(c.title), T = none ? "" : c.title.replace(/#\S+/g, "").trim().replace(/[.\s]+$/, ""), all = (c.title + " " + c.about + " " + (c.media || []).map(m => m.words || "").join(" ")).toLowerCase();
   const seed = [...(d.code + c.id)].reduce((a, x) => (a * 31 + x.charCodeAt(0)) >>> 0, 7), pick = (list, k) => list[(seed + k * 7 + n) % list.length];
   let say = String(c.about || "").replace(/https?:\/\/\S+/g, "").replace(/#\S+/g, "").replace(/\s+/g, " ").trim();
   if (say.length > 260) { const cut = say.slice(0, 260), end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? ")); say = end > 60 ? cut.slice(0, end + 1) : cut.slice(0, cut.lastIndexOf(" ")) + "…"; }
@@ -306,8 +338,8 @@ function liText(c, d, n) {
     win: [`Well done to the whole team.`, `Please join me in congratulating them.`, `Leave a word of congratulations for them.`],
     event: [`Please share it with your students and friends.`, `Tag a student who should see it.`, `Who among your students would like this?`],
     gen: [`Please have a look and share it.`, `Your like and share will help it reach more students.`, `Tell me what you think of it.`]}[kind];
-  const tag = {fest: "#" + fest.replace(/[^A-Za-z]/g, ""), adm: "#Admissions", win: "#Achievement", event: "#StudentLife", gen: "#Education"}[kind], ctag = {JNNIE:"#JNNInstituteOfEngineering", JNNCAS:"#JNNCollege", KJNEC:"#KJNEducationalCollege"}[c.institution] || "#JNNInstitutions";
-  return [pick(first, 0), pick(mid, 1) + (say ? " " + say : ""), (kind === "fest" || kind === "win" || (n + seed) % 2 ? "" : who + " ") + pick(last, 2), c.asset, `${tag} ${ctag}`].join("\n\n");
+  const link = c.platform === "photo" ? "" : c.asset;
+  return [pick(first, 0), pick(link ? mid : mid.slice(0, 2), 1) + (say ? " " + say : ""), (kind === "fest" || kind === "win" || (n + seed) % 2 ? "" : who + " ") + pick(last, 2), link, hashTags(c, all, kind, fest).join(" ")].filter(Boolean).join("\n\n");
 }
 const waRow = c => `<div class="task ${c.clicks?"done":""}"><div class="num">${c.clicks?"✓":"2"}</div><div class="what"><b>WhatsApp share</b><span>WhatsApp opened ${times(c.shares || 0)} · Link opened by others ${times(c.clicks)}</span>${c.shares && !c.clicks ? `<span>Done when the person who received your link opens it.</span>` : ""}</div>${c.clicks?`<span class="chip complete">Done</span>`:c.shares?`<span class="chip submitted">Waiting</span>`:`<span class="chip missing">Not yet</span>`}</div>`;
 /** Shows new WhatsApp counts without redrawing the page, so nothing the person has typed is lost. */
@@ -351,18 +383,19 @@ async function facultyHome() {
       <div class="row" style="margin:10px 0 16px"><a class="btn" href="${esc(c.asset)}" target="_blank" rel="noopener">Open the post</a>${c.linkedin_post && c.linkedin_post !== c.asset ? `<a class="btn ghost" href="${esc(c.linkedin_post)}" target="_blank" rel="noopener">Open the college LinkedIn post</a>` : ""}</div>
       <div class="muted small">Your personal share link</div>
       <div class="share"><input class="ctl sl" readonly value="${esc(c.share_link)}" aria-label="Your share link"><button class="btn ghost sm cp">Copy</button><a class="btn gold sm wab" href="https://wa.me/?text=${wa}" target="_blank" rel="noopener">Share on WhatsApp</a></div>
+      ${(c.media || []).some(m => m.kind !== "strip") ? `<div class="mbox"><b>Photos and videos for your Status</b><div class="mlist"></div><div class="msg mm" style="margin:0"></div></div>` : ""}
       <div class="muted small" style="margin-top:14px">Your LinkedIn text is ready. You can change it.</div>
-      <textarea class="ctl lt" rows="8" data-n="0" aria-label="Text for your LinkedIn post">${esc(liText(c, d, 0))}</textarea>
-      <div class="row" style="margin-top:8px"><button class="btn li-btn sm lp">Create a LinkedIn post</button><button class="btn ghost sm lm">Another text</button></div>
+      <textarea class="ctl lt" rows="13" data-n="0" aria-label="Text for your LinkedIn post">${esc(liText(c, d, 0))}</textarea>
+      <div class="row" style="margin-top:8px"><button class="btn li-btn sm lp">Create a LinkedIn post</button>${(c.media || []).some(m => m.kind === "photo") ? `<button class="btn li-btn sm lph">LinkedIn post with the photo</button>` : ""}<button class="btn ghost sm lm">Another text</button></div>
     </div><div>
       <div class="task ${dl?"done":""}"><div class="num">${dl?"✓":"1"}</div><div class="what"><b>LinkedIn post</b><span>Use the ready text, post it and send its link</span></div>${chip(c.linkedin)}</div>${note(c.li_info,"linkedin")}
       <div class="wa">${waRow(c)}</div>
-      <div class="task ${ds?"done":""}"><div class="num">${ds?"✓":"3"}</div><div class="what"><b>WhatsApp Status</b><span>Put the title and your link on your Status and upload a screenshot</span></div>${chip(c.wa_status)}</div>${note(c.st_info,"wa_status")}
+      <div class="task ${ds?"done":""}"><div class="num">${ds?"✓":"3"}</div><div class="what"><b>WhatsApp Status</b><span>Put this post on your Status and upload a screenshot</span></div>${chip(c.wa_status)}</div>${note(c.st_info,"wa_status")}
     </div></div>
     ${dl && ds ? "" : `<div class="proof"><b>Send your proof</b><div class="grid3" style="grid-template-columns:1.3fr 1fr auto;align-items:end;margin-top:8px">
-      <label><div class="small muted">Link of your LinkedIn post or comment</div><input class="ctl li" style="width:100%" placeholder="Paste the link you copied from LinkedIn"></label>
+      <label><div class="small muted">Link of your LinkedIn post or comment</div><input class="ctl li" style="width:100%" inputmode="url" autocomplete="off" placeholder="In LinkedIn: three dots, Copy link to post"></label>
       <label class="drop"><input type="file" class="shot" accept="image/*" hidden><span class="dt">Tap to add your Status screenshot</span></label>
-      <button class="btn send">Send proof</button></div><div class="msg pm"></div><div class="muted small">Send the original screenshot from today. The website reads the picture: old photos, repeated photos and pictures without J.N.N are flagged at once.</div></div>`}</div>`; };
+      <button class="btn send">Send proof</button></div><div class="msg pm"></div><div class="muted small">Send the original screenshot from today. The website checks the picture at once. It refuses old photos, repeated photos and pictures that do not show this post.</div></div>`}</div>`; };
   const rest = d.creatives.filter(c => !list.includes(c));
   $("#view").innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">${live.length ? "Your tasks" : "Latest tasks"}</h2><div class="muted">${left ? `${left} of ${list.length} still to finish` : "All finished. Thank you!"}</div></div>
     ${list.map(card).join("")}
@@ -373,22 +406,113 @@ async function facultyHome() {
     const q = x => el.querySelector(x); let shot = null;
     q(".cp").onclick = () => { navigator.clipboard.writeText(c.title + "\n" + c.share_link); toast("Title and link copied. Paste them on your Status."); };
     const c = d.creatives.find(x => x.id === el.dataset.id), lt = q(".lt");
-    q(".lm").onclick = () => { lt.dataset.n = +lt.dataset.n + 1; lt.value = liText(c, d, +lt.dataset.n); };
+    q(".lm").onclick = () => { lt.dataset.n = +lt.dataset.n + 1; lt.value = liText(c, d, +lt.dataset.n); fit(); };
+    const fit = () => { lt.style.height = "auto"; lt.style.height = lt.scrollHeight + 4 + "px"; }; fit(); lt.oninput = fit;
     q(".lp").onclick = () => { navigator.clipboard.writeText(lt.value).catch(() => {}); toast("Text copied. If the LinkedIn box is empty, paste it there."); window.open("https://www.linkedin.com/feed/?shareActive=true&text=" + encodeURIComponent(lt.value), "_blank", "noopener"); };
+    if (q(".lph")) q(".lph").onclick = async () => { const b = q(".lph"); b.disabled = true; navigator.clipboard.writeText(lt.value).catch(() => {});
+      try { const files = await Promise.all(c.media.filter(m => m.kind === "photo").map(m => getMedia(m)));
+        if (/Android|iPhone|iPad/i.test(navigator.userAgent) && canSend(files)) { try { await navigator.share({files, text: lt.value}); toast("If the text is missing in LinkedIn, paste it there."); } catch (e) { if (e.name !== "AbortError") toast("Please click once more."); } }
+        else { files.forEach(saveFile); toast("Photo saved. In LinkedIn, click the picture icon and choose it."); window.open("https://www.linkedin.com/feed/?shareActive=true&text=" + encodeURIComponent(lt.value), "_blank", "noopener"); }
+      } catch (e) { toast(e.message); } b.disabled = false; };
+    if (q(".mbox")) mediaBox(q(".mbox"), c);
     q(".wab").onclick = () => wentToWhatsApp(() => countShare(el.dataset.id));
     if (!q(".send")) return;
     q(".shot").onchange = async e => { const f = e.target.files[0]; if (!f) return; q(".dt").textContent = "Reading the photo…";
       try { const about = await aboutPhoto(f); const small = await shrink(f); q(".dt").textContent = "Checking that it is a college post…"; q(".send").disabled = true;
-        const words = await readWords(f), found = words === null || /jnn|kjn|research274/.test(words.toLowerCase().replace(/[^a-z0-9]/g, ""));
-        shot = Object.assign(small, about, {words}); q(".drop").classList.toggle("has", found); q(".dt").textContent = (found ? "✓ " : "⚠ ") + f.name + (about.taken ? `, dated ${about.taken}` : "");
-        const m = q(".pm"); m.className = found ? "msg pm" : "msg pm err"; m.textContent = found ? "" : "J.N.N was not found in this photo. If you send it, it will be flagged. Please choose the screenshot of the college post on your Status."; }
-      catch (x) { shot = null; q(".dt").textContent = "This photo could not be read. Please choose another."; }
+        const [words, match] = await Promise.all([readWords(f, c.title), matchTask(f, c)]), facts = Object.assign({}, about, {words, match, mime: small.mime});
+        shot = Object.assign(small, facts);
+        const v = (await api("submit_proof", {creative_id: el.dataset.id, screenshot: facts, dry: true})).statuses[0], bad = v.status === "flagged";      // the same check as on sending, but nothing is saved
+        q(".drop").classList.toggle("has", !bad); q(".dt").textContent = (bad ? "⚠ " : "✓ ") + f.name + (about.taken ? `, dated ${about.taken}` : "");
+        const m = q(".pm"); m.className = "msg pm " + (bad ? "err" : "okm"); m.textContent = bad ? v.flag + " This photo cannot be accepted. Please choose the screenshot of today's Status." : v.status === "accepted" ? "This is the right photo. It will be accepted at once." : "You can send this photo. The PR desk will look at it. " + v.flag;
+        if (bad) shot = null; }
+      catch (x) { shot = null; q(".drop").classList.remove("has"); q(".dt").textContent = "Tap to choose another photo"; const m = q(".pm"); m.className = "msg pm err"; m.textContent = /already sent/.test(x.message) ? x.message + "." : "This photo could not be checked. Please try again."; }
       q(".send").disabled = false; };
     q(".send").onclick = async () => { const m = q(".pm"); m.className = "msg pm"; m.textContent = "Checking and sending…"; q(".send").disabled = true;
       try { const x = await api("submit_proof", {creative_id: el.dataset.id, linkedin_url: q(".li").value.trim(), screenshot: shot}), bad = x.statuses.filter(z => z.status === "flagged");
-        toast(bad.length ? bad[0].flag.split(". ")[0] : "Sent. The PR desk will confirm it."); await facultyHome(); }
+        toast(bad.length ? bad[0].flag.split(". ")[0] : x.statuses.every(z => z.status !== "submitted") ? "Checked and accepted" : "Sent. The PR desk will look at it."); await facultyHome(); }
       catch (e) { m.className = "msg pm err"; m.textContent = e.message; q(".send").disabled = false; } };
   });
+}
+/* ---------- photos and videos that faculty put on WhatsApp ---------- */
+const MEDIA = {}, PIECE = 3 * 1024 * 1024;
+/** Loads a photo or video of a task in pieces and keeps it while the page is open. */
+function getMedia(m, tell) {
+  return MEDIA[m.id] = MEDIA[m.id] || (async () => {
+    const out = [], todo = Array.from({length: m.parts}, (_, i) => i + 1); let done = 0;
+    await Promise.all([0, 1, 2].map(async () => { while (todo.length) { const n = todo.shift(), x = await api("media", {media_id: m.id, part: n}); out[n - 1] = Uint8Array.from(atob(x.data), ch => ch.charCodeAt(0)); done++; if (tell) tell(Math.round(done / m.parts * 100)); } }));
+    return new File(out, (m.name || "jnn").replace(/\.\w+$/, "") + ({"video/mp4":".mp4","image/png":".png","video/webm":".webm","video/quicktime":".mov","video/3gpp":".3gp","image/webp":".webp"}[m.mime] || ".jpg"), {type: m.mime});
+  })().catch(e => { delete MEDIA[m.id]; throw e; });
+}
+/** On phones each table row becomes a card. This writes the column name into every cell. */
+new MutationObserver(() => document.querySelectorAll("#view table:not([data-ok])").forEach(t => {
+  t.dataset.ok = 1; const H = [...t.querySelectorAll("tr:first-child th")].map(h => h.textContent.trim()); if (!H.length) return; t.classList.add("stack");
+  t.querySelectorAll("tr").forEach(tr => { const C = [...tr.children].filter(c => c.tagName === "TD"); if (C.length !== H.length) return; C.forEach((c, i) => { c.dataset.l = H[i]; const v = document.createElement("div"); v.className = "cv" + (c.classList.contains("row") ? " row" : ""); c.classList.remove("row"); v.append(...c.childNodes); c.append(v); if (c.querySelector(".row,.warn,label,.ctl")) c.classList.add("many"); }); });
+})).observe(document.getElementById("view"), {childList: true, subtree: true});
+const canSend = files => { try { return !!navigator.canShare && navigator.canShare({files}); } catch (e) { return false; } };
+function saveFile(f) { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+async function mediaBox(box, c) {
+  const say = (t, bad) => { const m = box.querySelector(".mm"); m.className = "msg mm" + (bad ? " err" : ""); m.textContent = t; }, list = box.querySelector(".mlist"), text = c.title + "\n" + c.share_link;
+  const send = async files => {                              // opens the phone's share window with the file; the person picks WhatsApp and My status
+    navigator.clipboard.writeText(text).catch(() => {});
+    try { await navigator.share({files, text}); countShare(c.id); say("Shared. The title and link are also copied, so you can paste them as the caption."); } catch (e) { if (e.name !== "AbortError") say("Sharing did not open. Please use Download, then add the file to your Status in WhatsApp.", true); }
+  };
+  const row = (files, what) => { const w = document.createElement("div"); w.className = "row"; w.style.marginTop = "8px";
+    if (canSend(files)) { const b = document.createElement("button"); b.className = "btn gold sm"; b.textContent = `Share ${what} on WhatsApp`; b.onclick = () => send(files); w.append(b); }
+    const d = document.createElement("button"); d.className = "btn ghost sm"; d.textContent = "Download"; d.onclick = () => { files.forEach(saveFile); navigator.clipboard.writeText(text).catch(() => {}); say("Saved, and the title and link are copied. In WhatsApp, open Status, add the file and paste the caption."); }; w.append(d); return w; };
+  const photos = c.media.filter(m => m.kind === "photo"), videos = c.media.filter(m => m.kind === "video");
+  videos.forEach(m => { const w = document.createElement("div"), b = document.createElement("button"); b.className = "btn ghost sm"; b.textContent = `Get the video (${Math.max(1, Math.round(m.size / 1048576))} MB)`; w.className = "vidbox"; w.append(b); list.append(w);
+    b.onclick = async () => { b.disabled = true; try { const f = await getMedia(m, p => b.textContent = `Getting the video… ${p}%`), v = document.createElement("video"); v.controls = true; v.src = URL.createObjectURL(f); w.innerHTML = ""; w.append(v, row([f], "video")); } catch (e) { b.disabled = false; b.textContent = "Get the video"; say(e.message, true); } }; });
+  if (photos.length) { const w = document.createElement("div"); w.innerHTML = `<div class="muted small">Loading photo…</div>`; list.prepend(w);
+    try { const files = await Promise.all(photos.map(m => getMedia(m))); w.innerHTML = `<div class="thumbs">${files.map(f => `<img alt="${esc(c.title)}" src="${URL.createObjectURL(f)}">`).join("")}</div>`; w.append(row(files, files.length > 1 ? `${files.length} photos` : "photo")); }
+    catch (e) { w.innerHTML = ""; say("The photo could not be loaded. Please open the page again.", true); } }
+}
+/** Grey values of a picture at a given size. */
+function greys(src, w, h, sx = 0, sw = src.width) { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", {willReadFrequently: true}); g.imageSmoothingQuality = "high"; let from = src, fx = sx, fw = sw, fh = src.height;
+  while (fw > w * 2.2 && fh > h * 2.2) { const t = document.createElement("canvas"); t.width = Math.round(fw / 2); t.height = Math.round(fh / 2); const tg = t.getContext("2d"); tg.imageSmoothingQuality = "high"; tg.drawImage(from, fx, 0, fw, fh, 0, 0, t.width, t.height); from = t; fx = 0; fw = t.width; fh = t.height; }
+  g.drawImage(from, fx, 0, fw, fh, 0, 0, w, h); const p = g.getImageData(0, 0, w, h).data, o = new Float32Array(w * h); for (let i = 0; i < o.length; i++) o[i] = p[i*4]*.3 + p[i*4+1]*.59 + p[i*4+2]*.11; return o; }
+/** Looks for one picture inside another, at different sizes and places. 1 = the same, about 0 = nothing alike. */
+function findPicture(big, small, sx, sw) {
+  let best = 0, at = null;
+  const scan = (W, B, H, w, x0, x1, y0, y1, step) => {
+    const h = Math.round(w * small.height / (sw || small.width)); if (h > H || h < 10 || w < 10 || w > W) return;
+    const S = greys(small, w, h, sx, sw), n = w * h; let m = 0, d = 0; for (const v of S) m += v; m /= n; for (let i = 0; i < n; i++) { S[i] -= m; d += S[i] * S[i]; }
+    if (d / n < 60) return;                                   // an almost plain picture cannot be recognised
+    for (let y = Math.max(0, y0); y <= Math.min(H - h, y1); y += step) for (let x = Math.max(0, x0); x <= Math.min(W - w, x1); x += step) { let a = 0, q = 0, c = 0; for (let j = 0; j < h; j++) { let k = (y + j) * W + x, z = j * w; for (let i = 0; i < w; i++) { const v = B[k++]; a += v; q += v * v; c += v * S[z++]; } } const vb = q - a * a / n; if (vb > n * 20) { const r = c / Math.sqrt(vb * d); if (r > best) { best = r; at = [x / W, y / W, w / W]; } } }
+  };
+  const W = 96, H = Math.round(W * big.height / big.width), B = greys(big, W, H);
+  for (let s = 1; s >= .2; s -= .04) { const w = Math.round(W * s); scan(W, B, H, w, 0, W, 0, H, w > 60 ? 1 : 2); }
+  if (at && best > .6) {                                      // a finer look around the best place
+    const W2 = Math.min(600, Math.max(240, Math.round(150 / at[2]))), z = Math.round(W2 / 34), H2 = Math.round(W2 * big.height / big.width), B2 = greys(big, W2, H2), [x, y, w] = at.map(v => Math.round(v * W2)); best = 0;
+    for (let k = w - z; k <= w + z; k++) scan(W2, B2, H2, k, x - z, x + z, y - z, y + z, k % 2 ? 2 : 1);
+  }
+  return Math.round(best * 100) / 100;
+}
+/** How well each photo of this task, or a scene of its video, is found inside the screenshot. */
+async function matchTask(f, c) {
+  const L = (c.media || []).filter(m => m.kind !== "video"); if (!L.length) return null;
+  try { const big = await createImageBitmap(f), out = {};
+    for (const m of L) { const im = await createImageBitmap(await getMedia(m)); if (m.kind === "strip") { const w = im.width / 8; out[m.id] = 0; for (let i = 0; i < 8; i++) out[m.id] = Math.max(out[m.id], findPicture(big, im, i * w, w)); } else out[m.id] = findPicture(big, im); await new Promise(z => setTimeout(z)); }
+    return out; } catch (e) { return null; }
+}
+/** PR desk: checks the chosen files, makes photos lighter, reads their words and saves them with the task. */
+function pickOk(files) { for (const f of files) { if (!/^(image\/(jpeg|png|webp)|video\/(mp4|webm|quicktime|3gpp))$/.test(f.type)) return `${f.name}: please choose JPG or PNG photos, or MP4 videos.`; if (/^video/.test(f.type) && f.size > 45 * 1048576) return `${f.name} is ${Math.round(f.size / 1048576)} MB. The limit for a video is 45 MB.`; } return files.length > 6 ? "Please choose up to 6 files for one post." : ""; }
+const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
+async function putMedia(cid, blob, kind, name, mime, words) {
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), x => x.toString(16).padStart(2, "0")).join(""), parts = Math.max(1, Math.ceil(blob.size / PIECE));
+  for (let n = 1; n <= parts; n++) { const data = await b64(blob.slice((n - 1) * PIECE, n * PIECE)); for (let t = 0; ; t++) try { await api("add_media", {creative_id: cid, media_id: id, kind, part: n, parts, name, mime, size: blob.size, words: n === 1 ? words : "", data}); break; } catch (e) { if (t > 1) throw e; } if (putMedia.tell) putMedia.tell(Math.round(n / parts * 100)); }
+}
+async function videoStrip(f) {
+  const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = URL.createObjectURL(f);
+  await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = no; setTimeout(no, 15000); });
+  const w = 200, h = Math.round(w * v.videoHeight / v.videoWidth), c = document.createElement("canvas"); c.width = w * 8; c.height = h; const g = c.getContext("2d");
+  for (let i = 0; i < 8; i++) { await new Promise((ok, no) => { v.onseeked = ok; setTimeout(no, 8000); v.currentTime = v.duration * (i + .5) / 8; }); g.drawImage(v, i * w, 0, w, h); }
+  return new Promise(ok => c.toBlob(ok, "image/jpeg", .8));
+}
+async function saveMedia(cid, files, tell) {
+  let k = 0; for (const f of files) { k++; const lead = files.length > 1 ? `File ${k} of ${files.length}: ` : ""; putMedia.tell = p => tell(`${lead}saving… ${p}%`);
+    if (/^image/.test(f.type)) { tell(lead + "preparing the photo…"); const im = await createImageBitmap(f), q = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * q); c.height = Math.round(im.height * q); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, c.width, c.height);
+      const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", .88)); await putMedia(cid, blob, "photo", f.name, "image/jpeg", await readWords(blob) || ""); }
+    else { tell(lead + "preparing the video…"); try { const st = await videoStrip(f); await putMedia(cid, st, "strip", f.name, "image/jpeg", ""); } catch (e) {} await putMedia(cid, f, "video", f.name, f.type, ""); } }
 }
 /** Reads the words in a screenshot on the person's own device. The picture goes to nobody else for this. Returns null if it cannot be read. */
 let READER = null;
@@ -398,13 +522,14 @@ function reader() {
     return Tesseract.createWorker("eng", 1);
   })().catch(e => { READER = null; throw e; });
 }
-async function readWords(f) {
+async function readWords(f, title = "") {
   const work = (async () => {
     const w = await reader(), im = await createImageBitmap(f), W = im.width, H = im.height;
-    const part = (y, h, wide, flip) => { const k = Math.min(3, wide / W), c = document.createElement("canvas"); c.width = Math.round(W * k); c.height = Math.round(h * k); const g = c.getContext("2d"); g.filter = `grayscale(1)${flip ? " invert(1)" : ""}`; g.imageSmoothingQuality = "high"; g.drawImage(im, 0, y, W, h, 0, 0, c.width, c.height); return c; };
-    const read = async (...a) => (await w.recognize(part(...a))).data.text, seen = t => /jnn|kjn|research274/.test(t.toLowerCase().replace(/[^a-z0-9]/g, ""));
-    let t = await read(0, H, Math.min(W, 1400), false) + "\n" + await read(0, H * .13, 1400, true);      // the whole picture, then the name and time at the top
-    for (let i = 0; i < 4 && !seen(t); i++) t += "\n" + await read(H * [0, .22, .46, .7][i], H * .3, 1800, true);   // a closer look for small logos
+    const part = (y, h, wide, flip, x = 0, w = W) => { const k = Math.min(3, wide / w), c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext("2d"); g.filter = `grayscale(1)${flip ? " invert(1)" : ""}`; g.imageSmoothingQuality = "high"; g.drawImage(im, x, y, w, h, 0, 0, c.width, c.height); return c; };
+    const read = async (...a) => (await w.recognize(part(...a))).data.text, flat = t => t.toLowerCase().replace(/[^a-z0-9]/g, ""), want = title.toLowerCase().split(/[^a-z0-9]+/).filter(x => x.length > 3), seen = t => /jnn|kjn|research274/.test(flat(t)) && want.filter(x => flat(t).includes(x)).length * 2 >= want.length;
+    let t = await read(0, H, Math.min(W, W > H ? 2000 : 1400), false) + "\n" + (W > H ? await read(0, H * .16, 1800, true, W * .25, W * .5) + "\n" + await read(0, H * .16, 1800, false, W * .25, W * .5) : await read(0, H * .2, 1400, true));      // the whole picture, then the name and time at the top
+    if (W > H) for (let i = 0; i < 6 && !seen(t); i++) t += "\n" + await read(H * [.45, .3, .6, .12, .5, .35][i], H * [.25, .25, .25, .25, .18, .18][i], 1500, i > 3, W * .28, W * .44);      // laptop: the Status is in the middle
+    for (let i = 0; i < 4 && !seen(t); i++) t += "\n" + await read(H * [0, .22, .46, .7][i], H * .3, 1800, true);   // a closer look for small words
     return t;
   })();
   return Promise.race([work, new Promise(ok => setTimeout(() => ok(null), 60000))]).catch(() => null);
@@ -536,14 +661,17 @@ function hodsView() {
   bindActs();
 }
 function verifyView() {
-  const P = (DASH.pending || []).slice().sort((a,b) => (b.status === "flagged") - (a.status === "flagged")), F = facBy(), CT = {}; (DASH.creatives || []).forEach(c => CT[c.creative_id] = c.title);
-  $("#view").innerHTML = `<div class="card"><h3>Proofs waiting for confirmation</h3><div class="sub">Red ones were flagged by the website as old, repeated or not a college post. The faculty member has already been told. Confirm one only if the flag is wrong.</div>
+  const P = (DASH.pending || []).slice().sort((a,b) => (a.status === "flagged") - (b.status === "flagged")), F = facBy(), CT = {}; (DASH.creatives || []).forEach(c => CT[c.creative_id] = c.title);
+  const N = P.filter(p => p.status !== "flagged").length;
+  $("#view").innerHTML = `<div class="card"><h3>Proofs that need a person</h3><div class="sub">The website accepts clear proofs by itself and refuses wrong ones. ${N ? `<b>${N}</b> below ${N === 1 ? "is" : "are"} doubtful: please open and decide.` : "Nothing is doubtful now."} Red ones were refused and the faculty member was told, so you can leave them. Confirm a red one only if the website was wrong.</div>
     ${P.length ? `<table class="wide"><tr><th>Sent</th><th>Faculty</th><th>Task</th><th>Type</th><th>Dated</th><th>Check</th><th>Proof</th><th></th></tr>${P.map(p => `<tr id="p${p.row}"><td class="small">${esc(String(p.timestamp).replace("T"," ").slice(0,16))}</td>
       <td>${esc((F[p.code]||{}).name||p.code)}<div class="muted small">${esc(p.code)}</div></td><td>${esc(CT[p.creative_id]||p.creative_id)}</td><td>${esc(TASK[p.type]||p.type)}</td><td class="small">${esc(p.taken_on||"Not known")}</td><td class="small">${p.status === "flagged" ? `<div class="warn" style="margin:0">⚠ ${esc(p.flag)}</div>` : p.flag ? esc(p.flag) : p.taken_on ? `<span class="chip complete">No problem found</span>` : `<span class="muted">Not checked</span>`}</td>
       <td>${/^https?:/.test(p.value) ? `<a href="${esc(p.value)}" target="_blank" rel="noopener">Open ↗</a>` : esc(p.value)}</td>
-      <td class="row"><button class="btn ok sm" data-r="${p.row}" data-s="${p.type==="linkedin"?"verified":"accepted"}">Confirm</button><button class="btn bad sm" data-r="${p.row}" data-s="rejected">Reject</button></td></tr>`).join("")}</table>` : `<div class="empty">Nothing waiting. All proofs are checked.</div>`}</div>`;
+      <td class="row"><button class="btn ok sm" data-r="${p.row}" data-t="${esc(p.timestamp)}" data-s="${p.type==="linkedin"?"verified":"accepted"}">Confirm</button><button class="btn bad sm" data-r="${p.row}" data-t="${esc(p.timestamp)}" data-s="rejected">Reject</button></td></tr>`).join("")}</table>` : `<div class="empty">Nothing waiting. The website has checked all proofs.</div>`}</div>`;
+  const Q = DASH.sure || [];
+  $("#view").insertAdjacentHTML("beforeend", `<div class="card"><h3>Accepted by the website</h3><div class="sub">Today and yesterday. Nothing to do here. Open a few now and then as a spot check. If one is wrong, click Take back: the task opens again and the same proof cannot be sent a second time.</div>${Q.length ? `<div class="scroll"><table><tr><th>Sent</th><th>Faculty</th><th>Task</th><th>Type</th><th>Proof</th><th></th></tr>${Q.map(p => `<tr id="p${p.row}"><td class="small">${esc(String(p.timestamp).replace("T"," ").slice(0,16))}</td><td>${esc((F[p.code]||{}).name||p.code)}</td><td>${esc(CT[p.creative_id]||p.creative_id)}</td><td>${esc(TASK[p.type]||p.type)}</td><td>${/^https?:/.test(p.value) ? `<a href="${esc(p.value)}" target="_blank" rel="noopener">Open ↗</a>` : ""}</td><td><button class="btn ghost sm" data-r="${p.row}" data-t="${esc(p.timestamp)}" data-s="rejected">Take back</button></td></tr>`).join("")}</table></div>` : `<div class="empty">None yet.</div>`}</div>`);
   document.querySelectorAll("button[data-r]").forEach(b => b.onclick = async () => { b.disabled = true;
-    try { await api("verify_proof", {row: b.dataset.r, status: b.dataset.s}); $("#p" + b.dataset.r).remove(); toast("Saved"); DASH = null; } catch (e) { toast(e.message); b.disabled = false; } });
+    try { await api("verify_proof", {row: b.dataset.r, status: b.dataset.s, ts: b.dataset.t}); $("#p" + b.dataset.r).remove(); toast("Saved"); DASH = null; } catch (e) { toast(e.message); b.disabled = false; } });
 }
 function creativesView() {
   const C = DASH.creatives || [], today = new Date(Date.now() + 5.5*3600e3).toISOString().slice(0,10);
@@ -551,8 +679,11 @@ function creativesView() {
     <input class="ctl" id="cId" placeholder="Short ID, e.g. hack26" style="width:170px"><input class="ctl" id="cDate" type="date" value="${today}">
     <input class="ctl" id="cTitle" placeholder="Title" style="flex:1;min-width:200px"><select class="ctl" id="cInst"><option value="ALL">All colleges</option>${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></div>
     <div class="row" style="margin-top:10px"><input class="ctl" id="cAsset" placeholder="Link to the creative (Drive / website)" style="flex:1;min-width:240px"><input class="ctl" id="cLi" placeholder="College LinkedIn post link (optional)" style="flex:1;min-width:240px"><button class="btn" id="cAdd">Release</button></div><div class="msg" id="cMsg"></div></div>
-    <div class="card"><h3>Recent tasks</h3>${C.length ? `<table><tr><th>Date</th><th>For</th><th>Title</th><th>Links</th></tr>${C.map(c => `<tr><td>${esc(c.date)}</td><td class="small">${esc(INST[c.institution] || "All colleges")}</td><td>${esc(c.title)}</td>
-      <td class="small"><a href="${esc(c.asset_url)}" target="_blank" rel="noopener">Creative</a>${c.linkedin_post_url ? ` · <a href="${esc(c.linkedin_post_url)}" target="_blank" rel="noopener">LinkedIn</a>` : ""}</td></tr>`).join("")}</table>` : `<div class="empty">None yet.</div>`}</div>`;
+    <div class="card"><h3>Recent tasks</h3>${C.length ? `<table><tr><th>Date</th><th>For</th><th>Title</th><th>Links</th><th>Photos and videos</th></tr>${C.map(c => `<tr><td>${esc(c.date)}</td><td class="small">${esc(INST[c.institution] || "All colleges")}</td><td>${esc(c.title)}</td>
+      <td class="small"><a href="${esc(c.asset_url)}" target="_blank" rel="noopener">Creative</a>${c.linkedin_post_url ? ` · <a href="${esc(c.linkedin_post_url)}" target="_blank" rel="noopener">LinkedIn</a>` : ""}</td>
+      <td class="small">${(c.media || []).map(m => `<div>${esc(m.name || m.kind)} <button class="btn ghost sm dm" data-m="${esc(m.id)}">Remove</button></div>`).join("")}<label class="btn ghost sm" style="cursor:pointer;display:inline-block;margin-top:4px">Add photos or video<input type="file" class="am" data-c="${esc(c.creative_id)}" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,video/3gpp" multiple hidden></label><div class="ms muted"></div></td></tr>`).join("")}</table>` : `<div class="empty">None yet.</div>`}</div>`;
+  document.querySelectorAll(".am").forEach(i => i.onchange = async () => { const L = [...i.files], box = i.closest("td").querySelector(".ms"), bad = pickOk(L); if (!L.length) return; if (bad) { box.textContent = bad; return; } i.disabled = true; try { await saveMedia(i.dataset.c, L, t => box.textContent = t); toast("Added to the task"); await loadDash(true); creativesView(); } catch (e) { box.textContent = e.message; i.disabled = false; } });
+  document.querySelectorAll(".dm").forEach(b => b.onclick = async () => { b.disabled = true; try { await api("drop_media", {media_id: b.dataset.m}); toast("Removed from the task"); await loadDash(true); creativesView(); } catch (e) { toast(e.message); b.disabled = false; } });
   $("#cAdd").onclick = async () => { const m = $("#cMsg"); m.className = "msg"; m.textContent = "Saving…";
     try { await api("add_creative", {id: $("#cId").value.trim(), date: $("#cDate").value, title: $("#cTitle").value.trim(), asset: $("#cAsset").value.trim(), linkedin: $("#cLi").value.trim(), institution: $("#cInst").value});
       toast("Creative released"); await loadDash(true); creativesView(); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
@@ -611,7 +742,7 @@ function registerView(w) {
 
 /* ---------- college pages ---------- */
 const IG = {JNNIE:"jnninstitute", JNNCAS:"jnncollege"}, IGN = {JNNIE:"J.N.N Institute of Engineering", JNNCAS:"J.N.N College of Arts and Science"};
-const PF = {instagram:"Instagram",linkedin:"LinkedIn",x:"X",youtube:"YouTube",facebook:"Facebook"};
+const PF = {instagram:"Instagram",linkedin:"LinkedIn",x:"X",youtube:"YouTube",facebook:"Facebook",photo:"Photo / video"};
 const PAGES = [
   {institution:"JNNIE", instagram:"https://www.instagram.com/jnninstitute/", youtube:"https://www.youtube.com/channel/UCbzxebRE40qBNxoy9Z7e97Q", linkedin:"https://www.linkedin.com/school/jnninstitute/", x:"https://x.com/jnninstitute"},
   {institution:"JNNCAS", instagram:"https://www.instagram.com/jnncollege/", youtube:"https://www.youtube.com/channel/UCg3Rt7HFXITERPCKBhEDeyA", linkedin:"", x:"https://x.com/jnncollege"}];
@@ -638,9 +769,24 @@ fetch(API + "?action=feed").then(r => r.json()).then(d => { if (d.items && d.ite
 async function feedView() {
   const d = await api("feed"), rest = d.items.filter(x => x.platform !== "youtube");
   $("#view").innerHTML = `<div class="feeds" style="margin-bottom:18px">${collegeCards(d)}</div>
-    ${AS === "admin" ? `<div class="card"><h3>Add a post as a task</h3><div class="sub">Paste links of Instagram, LinkedIn, X or Facebook posts, one per line. Each becomes a task for the faculty of that college at once, and they get an email. To show a LinkedIn post itself on the website, open the post's menu on LinkedIn, choose &quot;Embed this post&quot; and paste that code here. New YouTube videos become tasks by themselves.</div><textarea class="ctl" id="pL" placeholder="https://www.linkedin.com/posts/…"></textarea><textarea class="ctl" id="pA" style="margin-top:10px;min-height:80px" placeholder="What does the post say? Paste its caption here. It is used to write the LinkedIn text for the faculty."></textarea><div class="row" style="margin-top:10px"><select class="ctl" id="pI"><option value="ALL">All colleges</option>${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select><input class="ctl" id="pC" placeholder="Short title, e.g. Christmas celebrations" style="flex:1;min-width:200px"><button class="btn" id="pGo">Add posts</button></div><div class="msg" id="pM"></div></div>` : ""}
+    ${AS === "admin" ? `<div class="card"><h3>Add a post as a task</h3><div class="sub">Paste links of Instagram, LinkedIn, X or Facebook posts, one per line. You can also add the photos or the video of the post, with or without a link, so that faculty can put them straight on their WhatsApp Status. Each post becomes a task for the faculty of that college at once, and they get an email. To show a LinkedIn post itself on the website, open the post's menu on LinkedIn, choose &quot;Embed this post&quot; and paste that code here. New YouTube videos become tasks by themselves.</div><textarea class="ctl" id="pL" placeholder="https://www.linkedin.com/posts/…"></textarea><textarea class="ctl" id="pA" style="margin-top:10px;min-height:80px" data-x="" placeholder="What does the post say? Paste its caption here, with its hashtags. The LinkedIn text of the faculty is written from it. If you add a photo, its words are filled in for you."></textarea><label class="drop" style="display:block;margin-top:10px"><input type="file" id="pF" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,video/3gpp" multiple hidden><span id="pFt">Add photos or a video for WhatsApp Status (optional)</span></label><div class="row" style="margin-top:10px"><select class="ctl" id="pI"><option value="ALL">All colleges</option>${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select><input class="ctl" id="pC" placeholder="Short title, e.g. Christmas celebrations" style="flex:1;min-width:200px"><button class="btn" id="pGo">Add post</button></div><div class="msg" id="pM"></div></div>` : ""}
     <div class="card"><h3>Posts to like, comment on and share</h3>${rest.length ? `<div class="scroll"><table><tr><th>Date</th><th>College</th><th>Page</th><th>Post</th></tr>${rest.map(x => `<tr><td>${esc(x.date)}</td><td class="small">${esc(INST[x.institution]||x.institution)}</td><td>${esc(PF[x.platform]||x.platform)}</td><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.caption || "Open post")} ↗</a></td></tr>`).join("")}</table></div>` : `<div class="empty">No posts added in the last 30 days.</div>`}</div>`;
-  if ($("#pGo")) $("#pGo").onclick = async () => { const m = $("#pM"); m.className = "msg"; m.textContent = "Saving…"; try { const x = await api("add_posts", {links: $("#pL").value, institution: $("#pI").value, caption: $("#pC").value, about: $("#pA").value}); toast(`${x.tasks} new task${x.tasks === 1 ? "" : "s"}${x.mailed ? `, ${x.mailed} emailed` : ""}${x.skipped ? `, ${x.skipped} link not accepted` : ""}`); DASH = null; feedView(); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
+  if ($("#pGo")) {
+    $("#pF").onchange = () => { const L = [...$("#pF").files], bad = pickOk(L); $("#pFt").textContent = L.length ? L.map(f => f.name).join(", ") : "Add photos or a video for WhatsApp Status (optional)"; const m = $("#pM"); m.className = "msg err"; m.textContent = bad;
+      const pic = L.find(f => /^image/.test(f.type)); if (bad || !pic) return;
+      m.className = "msg"; m.textContent = "Reading the photo…";
+      readWords(pic).then(t => { const w = cleanWords(t), head = w.find(x => x.split(" ").length > 1 && !/institute|college|autonomous|affiliated|approved|accredit|www|@|\d{5}/i.test(x)); if (!$("#pA")) return;
+        if (w.length && !$("#pA").value.trim()) $("#pA").value = w.join("\n").slice(0, 600); if (head && !$("#pC").value.trim()) $("#pC").value = head.slice(0, 90);
+        m.textContent = w.length ? "The words of the photo are filled in. Please correct them, because the LinkedIn text and hashtags are made from them." : "No words could be read in the photo. Please type what it shows."; }); };
+    $("#pGo").onclick = async () => { const m = $("#pM"), files = [...$("#pF").files], stop = pickOk(files), say = t => { m.className = "msg"; m.textContent = t; }; let made = "";
+      if (stop) { m.className = "msg err"; m.textContent = stop; return; }
+      if (files.length && ($("#pL").value.match(/https?:\/\//g) || []).length > 1 && !/<iframe/.test($("#pL").value)) { m.className = "msg err"; m.textContent = "With photos, please add one link at a time."; return; }
+      $("#pGo").disabled = true; say("Saving…");
+      try { const x = await api("add_posts", {links: $("#pL").value, institution: $("#pI").value, caption: $("#pC").value, about: $("#pA").value, with_photos: files.length > 0});
+        if (files.length) { if (!x.ids.length) throw new Error("This link is already a task. Open Tasks and add the photos there."); made = x.ids[0]; await saveMedia(made, files, say); say("Sending the emails…"); x.mailed = (await api("tell_posts", {ids: x.ids})).mailed; }
+        toast(`${x.tasks} new task${x.tasks === 1 ? "" : "s"}${x.mailed ? `, ${x.mailed} emailed` : ""}${x.skipped ? `, ${x.skipped} link not accepted` : ""}`); DASH = null; feedView(); }
+      catch (e) { m.className = "msg err"; m.textContent = made ? `The task is saved, but its photos are not complete (${e.message}). Open Tasks and add them again there.` : e.message; $("#pGo").disabled = false; } };
+  }
 }
 
 /* ---------- WhatsApp and LinkedIn activity ---------- */
@@ -719,6 +865,7 @@ api = async (op, data = {}) => {
   if (op === "feed") return {pages:[{institution:"JNNIE",instagram:"https://www.instagram.com/jnninstitute/",linkedin:"https://www.linkedin.com/school/jnninstitute/",x:"https://x.com/jnninstitute",youtube:"https://www.youtube.com/channel/UCbzxebRE40qBNxoy9Z7e97Q"},{institution:"JNNCAS",instagram:"https://www.instagram.com/jnncollege/",linkedin:"",x:"https://x.com/jnncollege",youtube:"https://www.youtube.com/channel/UCg3Rt7HFXITERPCKBhEDeyA"}],items:[{institution:"JNNIE",platform:"linkedin",url:"https://www.linkedin.com/school/jnninstitute/",caption:"Sample post: National Hackathon",date:"2026-12-23"}]};
   if (op === "activity") { const codes = S.faculty.filter(f => AS === "admin" || (AS === "principal" ? f.institution === "JNNIE" : f.dept === "MBA")).map(f => f.code);
     return {rows:codes.map((c,i) => ({code:c,shares7:[3,1,0,2,4,2,3,1,2,0][i],clicks7:[9,2,0,4,12,6,7,3,5,0][i],clicks30:[31,12,3,15,40,22,25,9,18,2][i],status7:[5,2,0,3,6,4,5,2,4,0][i],status30:[20,9,1,12,24,17,19,8,15,1][i],li7:[4,2,0,3,5,4,4,1,3,0][i],li30:[17,8,1,11,21,15,16,6,12,1][i],react30:[9,4,0,6,14,8,10,3,7,0][i],seen:i%3?"2026-12-23":"",count:i+2,shots:[]}))}; }
+  if (op === "submit_proof" && data.dry) return {ok:true,statuses:[{type:"wa_status",status:"submitted",flag:"This is only a preview."}]};
   if (op === "share_counts") { const n = window.SH = window.SH || {sample2:{shares:1,clicks:2},sample1:{shares:3,clicks:8}}; if (data.creative_id) n[data.creative_id].shares++; return {counts:n}; }
   if (op === "email_info") return {on:false,recipients:12,left:1500,timers:4};
   throw new Error("This is a preview, so nothing is saved.");
