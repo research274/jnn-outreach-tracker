@@ -87,7 +87,7 @@ td.n,th.n{text-align:right}
 .spark{width:100%;height:70px}
 .loading{display:flex;align-items:center;gap:10px;color:var(--muted);padding:40px;justify-content:center}
 .spin{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:s 0.8s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
-.sentq{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border-radius:10px;background:#FFF6DC;border:1px solid #E8D48F;font-size:14px}.sentq[hidden]{display:none}.btn.li-btn{background:#0A5CA8;color:#fff}.warn{background:#FDECEC;border:1px solid #E3A3A3;color:#7E1020;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px}.chip.flagged{background:#FBD9D9;color:#8E1020}
+.btn.li-btn{background:#0A5CA8;color:#fff}.warn{background:#FDECEC;border:1px solid #E3A3A3;color:#7E1020;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px}.chip.flagged{background:#FBD9D9;color:#8E1020}
 .proof{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}.pfx{display:inline-block;color:#fff;border-radius:6px;padding:2px 8px;font-weight:700;background:#5D6675}.pfx.instagram{background:#A8326E}.pfx.youtube{background:#B3121D}.pfx.linkedin{background:#0A5CA8}.pfx.x{background:#14171A}
 .idle{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:14px 18px;border-radius:12px;display:flex;gap:14px;align-items:center;z-index:60;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:calc(100vw - 30px)}
 .reg{max-width:640px;margin:26px auto}.reg label{display:block;margin-bottom:14px;font-weight:600;font-size:14px}.reg .ctl{width:100%;margin-top:5px;font-weight:400}.reg .two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
@@ -309,7 +309,6 @@ async function facultyHome() {
       <div class="row" style="margin:10px 0 16px"><a class="btn" href="${esc(c.asset)}" target="_blank" rel="noopener">Open the post</a>${c.linkedin_post && c.linkedin_post !== c.asset ? `<a class="btn ghost" href="${esc(c.linkedin_post)}" target="_blank" rel="noopener">Open the college LinkedIn post</a>` : ""}</div>
       <div class="muted small">Your personal share link</div>
       <div class="share"><input class="ctl sl" readonly value="${esc(c.share_link)}" aria-label="Your share link"><button class="btn ghost sm cp">Copy</button><a class="btn gold sm wab" href="https://wa.me/?text=${wa}" target="_blank" rel="noopener">Share on WhatsApp</a></div>
-      <div class="sentq" hidden><b>Did you send it on WhatsApp?</b><button class="btn sm yes">Yes, I sent it</button><button class="btn ghost sm no">Not sent</button></div>
       <div class="row" style="margin-top:10px"><a class="btn li-btn sm" href="https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(c.asset)}" target="_blank" rel="noopener">Create a LinkedIn post</a></div>
     </div><div>
       <div class="task ${dl?"done":""}"><div class="num">${dl?"✓":"1"}</div><div class="what"><b>LinkedIn post</b><span>Create a post with this link, or repost the college post</span></div>${chip(c.linkedin)}</div>${note(c.li_info,"linkedin")}
@@ -328,13 +327,10 @@ async function facultyHome() {
   document.querySelectorAll(".op").forEach(b => b.onclick = () => { facultyHome.pick = b.dataset.id; facultyHome().then(() => window.scrollTo(0, 0)); });
   document.querySelectorAll(".tcard").forEach(el => {
     const q = x => el.querySelector(x); let shot = null;
-    const ask = on => q(".sentq").hidden = !on;
-    q(".cp").onclick = () => { navigator.clipboard.writeText(q(".sl").value); toast("Link copied"); ask(true); };
-    q(".wab").onclick = () => ask(true);
-    q(".no").onclick = () => ask(false);
-    q(".yes").onclick = async () => { const y = q(".yes"); y.disabled = true; y.textContent = "Saving…";
-      try { showCounts(await api("share_counts", {creative_id: el.dataset.id})); ask(false); toast("Share counted"); } catch (e) { toast(e.message); }
-      y.disabled = false; y.textContent = "Yes, I sent it"; };
+    q(".cp").onclick = () => { navigator.clipboard.writeText(q(".sl").value); toast("Link copied"); };
+    let lastShare = 0;
+    q(".wab").onclick = async () => { if (Date.now() - lastShare < 5000) return; lastShare = Date.now();   // a double click counts once
+      for (let i = 0; i < 2; i++) try { showCounts(await api("share_counts", {creative_id: el.dataset.id})); return; } catch (e) { if (i) toast("The share could not be counted. Please click again."); } };
     if (!q(".send")) return;
     q(".shot").onchange = async e => { const f = e.target.files[0]; if (!f) return; q(".dt").textContent = "Reading the photo…";
       try { const about = await aboutPhoto(f); shot = Object.assign(await shrink(f), about); el.querySelector(".drop").classList.add("has"); q(".dt").textContent = "✓ " + f.name + (about.taken ? `, dated ${about.taken}` : ""); }
@@ -584,7 +580,7 @@ const lines = d => { const F = facBy(); return d.rows.map(x => Object.assign({},
 async function whatsappView() {
   const L = lines(await api("activity")), sum = k => L.reduce((a,x) => a + x[k], 0);
   $("#view").innerHTML = `<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div class="kpi hl"><b>${sum("clicks7")}</b><span>Share-link clicks, 7 days</span></div><div class="kpi"><b>${L.filter(x => x.clicks7).length} / ${L.length}</b><span>Faculty who shared, 7 days</span></div><div class="kpi"><b>${sum("status7")}</b><span>Accepted Status screenshots, 7 days</span></div></div>
-    <div class="card"><h3>WhatsApp sharing</h3><div class="sub">"Shared" is what the faculty member confirmed. "Clicks" is how often someone opened the personal link, and that completes the task. Status is checked from the screenshot.</div>${L.length ? `<div class="scroll"><table><tr><th>Faculty</th><th>Dept</th><th class="n">Shared 7 days</th><th class="n">Clicks 7 days</th><th class="n">Clicks 30 days</th><th class="n">Status 7 days</th><th class="n">Status 30 days</th><th>Latest screenshots</th></tr>${L.map(x => `<tr><td><b>${esc(x.name)}</b><div class="muted small">${esc(x.code)}</div></td><td>${esc(x.dept)}</td><td class="n">${x.shares7 || 0}</td><td class="n">${x.clicks7}</td><td class="n">${x.clicks30}</td><td class="n">${x.status7}</td><td class="n">${x.status30}</td><td class="small">${x.shots.length ? x.shots.slice(0,3).map(s => /^https:/.test(s.url) && AS === "admin" ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.date)} ↗</a> <span class="chip ${esc(s.status)}">${esc(s.status)}</span>` : `${esc(s.date)} <span class="chip ${esc(s.status)}">${esc(s.status)}</span>`).join("<br>") : `<span class="muted">None</span>`}</td></tr>`).join("")}</table></div>` : `<div class="empty">No faculty yet.</div>`}</div>`;
+    <div class="card"><h3>WhatsApp sharing</h3><div class="sub">"Shared" is how often the faculty member clicked Share on WhatsApp. "Clicks" is how often someone opened the personal link, and that completes the task. Status is checked from the screenshot.</div>${L.length ? `<div class="scroll"><table><tr><th>Faculty</th><th>Dept</th><th class="n">Shared 7 days</th><th class="n">Clicks 7 days</th><th class="n">Clicks 30 days</th><th class="n">Status 7 days</th><th class="n">Status 30 days</th><th>Latest screenshots</th></tr>${L.map(x => `<tr><td><b>${esc(x.name)}</b><div class="muted small">${esc(x.code)}</div></td><td>${esc(x.dept)}</td><td class="n">${x.shares7 || 0}</td><td class="n">${x.clicks7}</td><td class="n">${x.clicks30}</td><td class="n">${x.status7}</td><td class="n">${x.status30}</td><td class="small">${x.shots.length ? x.shots.slice(0,3).map(s => /^https:/.test(s.url) && AS === "admin" ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.date)} ↗</a> <span class="chip ${esc(s.status)}">${esc(s.status)}</span>` : `${esc(s.date)} <span class="chip ${esc(s.status)}">${esc(s.status)}</span>`).join("<br>") : `<span class="muted">None</span>`}</td></tr>`).join("")}</table></div>` : `<div class="empty">No faculty yet.</div>`}</div>`;
 }
 const words = s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\b(dr|mr|mrs|ms|prof|er|phd|mba|mtech)\b\.?/g, " ").replace(/[^a-z\s]/g, " ").split(/\s+/).filter(w => w.length > 2);
 /** Finds faculty in a pasted list of names. "sure" = every part of the name is on one line and nobody else fits that line. */
