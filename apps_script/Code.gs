@@ -605,7 +605,7 @@ const OPS = {
       if (bytes.length > 6 * 1024 * 1024) throw new Error('screenshot too large (max 6 MB)');
       const c = checkPhoto_(r.code, cr, s, bytes, all);
       if (!c.bad) {                                      // is it really the college post?
-        const w = checkWords_(readWords_(Utilities.newBlob(bytes, s.mime, 'words')), cr);
+        const w = checkWords_(typeof s.words === 'string' ? s.words.slice(0, 4000) : null, cr)   // read on the person's own device; the words are not stored;
         if (w.bad) { c.bad = true; c.text = w.text; } else if (w.text) c.text = [c.text, w.text].filter(Boolean).join(' ');
       }
       const file = proofFolder_().createFile(Utilities.newBlob(bytes, s.mime, r.code + '_' + cid + '_' + ts.slice(0, 16).replace(/[:T]/g, '-') + '.' + s.mime.split('/')[1]));
@@ -765,17 +765,7 @@ function onProofSubmit(e) {
 
 /* ------------------------------------------------------------------ helpers */
 
-/** Reads the words in a picture with Google Drive's text recognition. The temporary copy is removed at once; the words are not stored. Returns null if it could not be read. */
-function readWords_(blob) {
-  let id = '';
-  try {
-    id = Drive.Files.create({ name: 'temporary - reading a screenshot', mimeType: 'application/vnd.google-apps.document' }, blob, { ocrLanguage: 'en', fields: 'id' }).id;
-    const r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=text%2Fplain', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
-    return r.getResponseCode() === 200 ? r.getContentText() : null;
-  } catch (e) { console.error('reading screenshot: ' + e.message); return null; }
-  finally { if (id) try { Drive.Files.remove(id); } catch (e) { console.error('temporary copy: ' + e.message); } }
-}
-/** Compares the words in the screenshot with the college names, the share link and the title of the post. */
+/** Compares the words found in the screenshot with the college names, the share link and the title of the post. */
 function checkWords_(text, cr) {
   if (text === null) return { bad: false, text: 'Please check the picture: its words could not be read automatically.' };
   const flat = String(text).toLowerCase().replace(/[^a-z0-9]/g, ''), words = String(text).toLowerCase().split(/[^a-z0-9]+/);
