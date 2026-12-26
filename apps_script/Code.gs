@@ -13,6 +13,7 @@
  *   proofs     timestamp, code, creative_id, type, value, status
  *   clicks     timestamp, code, creative_id, visitor
  *   shares     timestamp, code, creative_id  (the person confirmed sending the link on WhatsApp)
+ *   media      timestamp, media_id, creative_id, kind (photo | video | strip), part, parts, file_id, name, mime, size, words
  *   leave      code, date, reason
  *   status     date, slot, code, creative_id, result, missing, clicks
  *   actions    timestamp, date, by_role, by_name, dept, target, action, note
@@ -51,6 +52,7 @@ const TASK_LABEL = { linkedin: 'LinkedIn repost or comment', wa_share: 'WhatsApp
 /** Tabs the script makes by itself when first needed. */
 const NEW_TABS = {
   shares: ['timestamp', 'code', 'creative_id'],
+  media: ['timestamp', 'media_id', 'creative_id', 'kind', 'part', 'parts', 'file_id', 'name', 'mime', 'size', 'words'],
   registrations: ['timestamp', 'email', 'name', 'role', 'institution', 'dept', 'phone', 'linkedin', 'status', 'decided_by'],
   posts: ['timestamp', 'date', 'institution', 'platform', 'url', 'caption', 'by'],
   li_checks: ['timestamp', 'date', 'code', 'creative_id', 'kind', 'count', 'by']
@@ -132,6 +134,7 @@ function checkPhoto_(code, cr, s, bytes, all) {
   const out = (bad, text) => ({ bad: bad, text: text, hash: hash, look: look, on: on });
   const before = all.filter(p => p.type === 'wa_status'), mine = before.filter(p => p.code === code), others = before.filter(p => p.code !== code);
   const titles = {}; readTab_('creatives').forEach(c => titles[c.creative_id] = c.title);
+  if (mine.some(p => p.file_hash === hash && p.status === 'rejected')) return out(true, 'Not accepted before. The PR desk already rejected this photo.');
   const again = mine.find(p => p.file_hash === hash);
   if (again && again.creative_id === cr.creative_id && again.status !== 'rejected' && again.status !== 'flagged') throw new Error('You already sent this screenshot for this task.');
   if (again) return out(true, 'Repeated photo. You already sent this same photo on ' + nice_(again.timestamp) + ' for "' + (titles[again.creative_id] || again.creative_id) + '".');
@@ -141,8 +144,6 @@ function checkPhoto_(code, cr, s, bytes, all) {
   const from = cr.added || cr.date;
   if (on && on.slice(0, 10) < from) return out(true, 'Old photo. It is dated ' + nice_(on) + ', but this task is of ' + nice_(from) + '.');
   if (on && on.slice(0, 10) > day_(1)) return out(false, 'Please check: the photo carries a future date (' + nice_(on) + ').');
-  const twin = others.find(p => p.creative_id === cr.creative_id && lookGap_(p.look, look) <= 3);
-  if (twin) return out(false, 'Please check: looks almost the same as the screenshot sent by ' + twin.code + '.');
   if (!on || s.how === 'file') return out(false, 'Please check the date: the photo does not carry the date it was taken.');
   return out(false, '');
 }
@@ -151,6 +152,7 @@ function linkDay_(url) { const m = String(url).match(/(?:activity|share|ugcPost)
 function checkLink_(code, cr, url, all) {
   const on = linkDay_(url), key = postKey_(url), out = (bad, text) => ({ bad: bad, text: text, on: on });
   if (cr.linkedin_post_url && key === postKey_(cr.linkedin_post_url)) return out(false, 'Please check: this is the college\'s own post, so look for the comment.');
+  if (all.some(p => p.type === 'linkedin' && p.code === code && p.status === 'rejected' && postKey_(p.value) === key)) return out(true, 'Not accepted before. The PR desk already rejected this LinkedIn post.');
   const used = all.find(p => p.type === 'linkedin' && p.status !== 'rejected' && /^https:/.test(p.value) && postKey_(p.value) === key && !(p.code === code && p.creative_id === cr.creative_id && p.status === 'flagged'));
   if (used && used.code === code && used.creative_id === cr.creative_id) throw new Error('You already sent this link for this task.');
   if (used) return out(true, 'Repeated link. This LinkedIn post was already sent on ' + nice_(used.timestamp) + (used.code === code ? '.' : ' from another account.'));
@@ -249,6 +251,12 @@ function phone_(v) {
   if (d.length < 10 || d.length > 13) throw new Error('enter a mobile number with 10 digits');
   return d.length === 10 ? '91' + d : d;
 }
+/** A LinkedIn profile can belong to one person only. */
+function freeProfile_(link, email) {
+  const same = x => String(x.email).toLowerCase() !== String(email).toLowerCase() && String(x.linkedin).toLowerCase() === link.toLowerCase();
+  if (readTab_('faculty').some(same) || readTab_('registrations').some(x => x.status === 'pending' && same(x))) throw new Error('This LinkedIn profile is already registered for another person. Please give your own profile link');
+  return link;
+}
 function profile_(v) {
   let u = String(v || '').trim();
   if (/^(www\.|[a-z]{2}\.)?linkedin\.com\//i.test(u)) u = 'https://' + u;
@@ -271,7 +279,7 @@ function register_(id, b) {
     const last = lastRegistration_(id.email);
     if (last && last.status === 'pending') throw new Error('Your registration is already waiting for approval.');
     appendRows_('registrations', [{ timestamp: now_(), email: id.email, name: name, role: role, institution: b.institution, dept: role === 'principal' ? '' : role === 'hod' ? list_(dept, true).map(d => dept_(b.institution, d)).join(',') : dept_(b.institution, dept),
-      phone: phone_(b.phone), linkedin: profile_(b.linkedin), status: 'pending', decided_by: '' }]);
+      phone: phone_(b.phone), linkedin: freeProfile_(profile_(b.linkedin), id.email), status: 'pending', decided_by: '' }]);
     return { ok: true };
   });
 }
@@ -289,10 +297,13 @@ function setCells_(tab, row, values) {
   const sh = sheet_(tab), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
   Object.keys(values).forEach(k => { const c = head.indexOf(k); if (c >= 0) sh.getRange(row, c + 1).setValue(safe_(values[k])); });
 }
+let LOCKED = false;
 function locked_(fn) {
+  if (LOCKED) return fn();                                        // this request already holds the lock
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) throw new Error('busy, please try again in a moment');
-  try { return fn(); } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
+  LOCKED = true;
+  try { return fn(); } finally { LOCKED = false; SpreadsheetApp.flush(); lock.releaseLock(); }
 }
 
 /* ------------------------------------------------------------------ college pages feed */
@@ -345,14 +356,14 @@ function makeTasks_(items) {
   const have = readTab_('creatives'), keys = {}, ids = {}, day = taskDay_(), out = [];
   have.forEach(c => { keys[postKey_(c.asset_url)] = 1; ids[c.creative_id] = 1; });
   items.forEach(x => {
-    const k = postKey_(x.url);
+    const k = x.platform === 'photo' ? 'photo' + out.length : postKey_(x.url);
     if (keys[k]) return;
     keys[k] = 1;
-    const p = { instagram: 'ig', youtube: 'yt', linkedin: 'li', x: 'x', facebook: 'fb' }[x.platform] || 'post';
+    const p = { instagram: 'ig', youtube: 'yt', linkedin: 'li', x: 'x', facebook: 'fb', photo: 'ph' }[x.platform] || 'post';
     let n = 1, id; do { id = p + day.slice(5).replace('-', '') + '-' + n++; } while (ids[id]);
     ids[id] = 1;
     const emb = String(x.url).match(/linkedin\.com\/embed\/feed\/update\/(urn:li:\w+:\d+)/), url = emb ? 'https://www.linkedin.com/feed/update/' + emb[1] + '/' : x.url;
-    const label = { instagram: 'Instagram', youtube: 'YouTube', linkedin: 'LinkedIn', x: 'X', facebook: 'Facebook' }[x.platform];
+    const label = { instagram: 'Instagram', youtube: 'YouTube', linkedin: 'LinkedIn', x: 'X', facebook: 'Facebook', photo: 'photo' }[x.platform];
     out.push({ creative_id: id, date: day, title: String(x.caption || '').split('\n')[0].trim().slice(0, 120) || 'New ' + label + ' post', asset_url: url, linkedin_post_url: x.platform === 'linkedin' ? url : '', institution: x.institution, platform: x.platform, added: day_(0), about: about_(x) });
   });
   appendRows_('creatives', out);
@@ -394,6 +405,7 @@ function tellNew_(tasks) {
   if (!tasks.length || !emailsOn_() || props.getProperty('DIGEST_DAY') !== day_(0)) return 0;
   const hour = Number(Utilities.formatDate(new Date(), TZ, 'H'));
   if (hour < 8 || hour >= 21) return 0;                          // no mail at night: the 10 am email carries these tasks
+  if (MailApp.getRemainingDailyQuota() < 3.5 * people_().length) return 0;     // keep enough emails for the reminders, HoDs and Principals of today
   let n = 0;
   people_().filter(p => p.code).forEach(p => { const mine = tasks.filter(c => taskFor_(c, p.institution)); if (mine.length) { const m = digest_(p, [], mine); send_(p.email, 'New task: ' + mine[0].title.slice(0, 80), m.html); n++; } });
   return n;
@@ -431,12 +443,47 @@ const OPS = {
     const r = me.roles.find(x => x.role === 'faculty');
     if (!r) throw new Error('not registered as faculty');
     const f = readTab_('faculty').find(x => x.code === r.code);
-    setCells_('faculty', f._row, { phone: phone_(b.phone), linkedin: profile_(b.linkedin) });
+    setCells_('faculty', f._row, { phone: phone_(b.phone), linkedin: freeProfile_(profile_(b.linkedin), f.email) });
     return { ok: true };
   },
 
   /** College pages: shown to everyone who is registered. */
   feed: () => ({ pages: pages_(), items: feed_() }),
+
+  /** After the photos of a new task are saved: send the email about it. */
+  tell_posts: (me, b) => {
+    requireAdmin_(me);
+    const ids = (b.ids || []).map(String);
+    return { mailed: tellNew_(readTab_('creatives').filter(c => ids.indexOf(c.creative_id) >= 0)) };
+  },
+
+  /** PR desk: one piece of a photo or video that faculty can put on WhatsApp. Big videos come in several pieces. */
+  add_media: (me, b) => {
+    requireAdmin_(me);
+    const cid = String(b.creative_id || ''), part = Number(b.part), parts = Number(b.parts);
+    if (!readTab_('creatives').some(c => c.creative_id === cid)) throw new Error('unknown task');
+    if (['photo', 'video', 'strip'].indexOf(b.kind) < 0 || !/^(image\/(jpeg|png|webp)|video\/(mp4|webm|quicktime|3gpp))$/.test(b.mime || '')) throw new Error('only photos (JPG, PNG) and videos (MP4) can be added');
+    if (!/^[a-z0-9]{6,20}$/.test(b.media_id || '') || !(part >= 1 && part <= parts && parts <= 16)) throw new Error('bad piece');
+    const bytes = Utilities.base64Decode(String(b.data || ''));
+    if (!bytes.length || bytes.length > 4 * 1024 * 1024) throw new Error('this piece is too large');
+    const f = mediaFolder_().createFile(Utilities.newBlob(bytes, parts > 1 ? 'application/octet-stream' : b.mime, cid + '_' + b.media_id + '_' + part));
+    locked_(() => appendRows_('media', [{ timestamp: now_(), media_id: b.media_id, creative_id: cid, kind: b.kind, part: part, parts: parts, file_id: f.getId(), name: String(b.name || '').replace(/[^\w .()-]/g, '').slice(0, 80), mime: b.mime, size: Number(b.size) || 0, words: String(b.words || '').slice(0, 1500) }]));
+    return { ok: true };
+  },
+
+  /** PR desk takes a photo or video away from a task. The file itself stays in Drive. */
+  drop_media: (me, b) => {
+    requireAdmin_(me);
+    readTab_('media').filter(x => x.media_id === String(b.media_id)).forEach(x => setCells_('media', x._row, { creative_id: 'removed' }));
+    return { ok: true };
+  },
+
+  /** One piece of a photo or video, for any registered person. */
+  media: (me, b) => {
+    const x = readTab_('media').find(m => m.media_id === String(b.media_id) && Number(m.part) === Number(b.part) && m.creative_id !== 'removed');
+    if (!x) throw new Error('this file is no longer available');
+    return { data: Utilities.base64Encode(DriveApp.getFileById(x.file_id).getBlob().getBytes()) };
+  },
 
   add_posts: (me, b) => {
     requireAdmin_(me);
@@ -448,10 +495,17 @@ const OPS = {
       const pf = platform_(u);
       if (!pf) bad.push(u); else if (!have[u]) { have[u] = 1; rows.push({ timestamp: now_(), date: day_(0), institution: b.institution, platform: pf, url: u, caption: String(b.caption || '').split('\n')[0].trim().slice(0, 160), about: String(b.about || '').slice(0, 600), by: me.email }); }
     });
+    if (!rows.length && !bad.length && b.with_photos) {          // photos or a video only, no link
+      const cap = String(b.caption || '').trim();
+      if (cap.length < 4) throw new Error('type a short title for the photo or video');
+      const page = (PAGES.find(p => p.institution === b.institution) || PAGES[0]).instagram;
+      const made = locked_(() => makeTasks_([{ institution: b.institution, platform: 'photo', url: page, caption: cap.slice(0, 160), about: String(b.about || '').slice(0, 600) }]));
+      return { ok: true, added: 1, skipped: 0, tasks: made.length, ids: made.map(x => x.creative_id), mailed: 0 };
+    }
     if (!rows.length) throw new Error(bad.length ? 'these are not links from the college pages: ' + bad.slice(0, 2).join(' ') : 'nothing new to add');
     appendRows_('posts', rows);
     const tasks = locked_(() => makeTasks_(rows));
-    return { ok: true, added: rows.length, skipped: bad.length, tasks: tasks.length, mailed: tellNew_(tasks) };
+    return { ok: true, added: rows.length, skipped: bad.length, tasks: tasks.length, ids: tasks.map(x => x.creative_id), mailed: b.with_photos ? 0 : tellNew_(tasks) };
   },
 
   /** Admin approves or declines registrations. */
@@ -551,7 +605,7 @@ const OPS = {
     const mineRow = readTab_('faculty').find(f => f.code === r.code) || {};
     const creatives = readTab_('creatives').filter(c => c.date >= since && (c.added || c.date) <= today && taskFor_(c, mineRow.institution)).sort((a, b) => (a.date < b.date ? 1 : -1));
     const proofs = readTab_('proofs').filter(p => p.code === r.code);
-    const clicks = readTab_('clicks').filter(c => c.code === r.code), shares = readTab_('shares').filter(c => c.code === r.code);
+    const clicks = readTab_('clicks').filter(c => c.code === r.code), shares = readTab_('shares').filter(c => c.code === r.code), media = media_();
     const site = props.getProperty('SITE_URL') || SITE;
     return {
       code: r.code, today: today, profile: { phone: mineRow.phone || '', linkedin: mineRow.linkedin || '', dept: mineRow.dept || '', institution: mineRow.institution || '' },
@@ -564,7 +618,7 @@ const OPS = {
           id: c.creative_id, date: c.date, title: c.title, asset: c.asset_url, linkedin_post: c.linkedin_post_url,
           share_link: site + 'r/?c=' + encodeURIComponent(c.creative_id) + '&f=' + encodeURIComponent(r.code),
           clicks: clicks.filter(k => k.creative_id === c.creative_id).length, shares: shares.filter(k => k.creative_id === c.creative_id).length,
-          platform: c.platform || '', institution: c.institution || 'ALL', about: c.about || '', linkedin: last('linkedin'), wa_status: last('wa_status'), li_info: info('linkedin'), st_info: info('wa_status')
+          platform: c.platform || '', institution: c.institution || 'ALL', about: c.about || '', media: (media[c.creative_id] || []).map(x => ({ id: x.id, kind: x.kind, parts: x.parts, name: x.name, mime: x.mime, size: x.size, words: x.kind === 'photo' ? x.words : '' })), linkedin: last('linkedin'), wa_status: last('wa_status'), li_info: info('linkedin'), st_info: info('wa_status')
         };
       })
     };
@@ -591,28 +645,51 @@ const OPS = {
     const cid = String(b.creative_id || '');
     const cr = readTab_('creatives').find(c => c.creative_id === cid);
     if (!cr) throw new Error('unknown task');
-    const ts = now_(), rows = [], all = readTab_('proofs');
+    const mine = readTab_('faculty').find(f => f.code === r.code) || {};
+    if (!taskFor_(cr, mine.institution)) throw new Error('this task is not for your college');
+    const ts = now_(), rows = [], all = readTab_('proofs'), done = t => all.some(p => p.code === r.code && p.creative_id === cid && p.type === t && (p.status === 'accepted' || p.status === 'verified'));
+    if (b.linkedin_url && done('linkedin')) { if (!b.screenshot) throw new Error('Your LinkedIn proof is already accepted.'); b.linkedin_url = ''; }
+    if (b.screenshot && done('wa_status')) { if (!b.linkedin_url) throw new Error('Your Status proof is already accepted.'); b.screenshot = null; }
     if (b.linkedin_url) {
       const url = fullLink_(b.linkedin_url);
       if (!/^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/(feed\/update|posts|in\/[^/]+\/recent-activity)\/\S+/i.test(url)) throw new Error('that is not a link to a LinkedIn post. Open your post, click the three dots, then Copy link to post');
       const c = checkLink_(r.code, cr, url, all);
-      rows.push({ timestamp: ts, code: r.code, creative_id: cid, type: 'linkedin', value: url, status: c.bad ? 'flagged' : 'submitted', taken_on: c.on, flag: c.text });
+      const w = c.bad ? null : whosePost_(url, r.code, mine.linkedin, cr, /lnkd\.in\/p\//i.test(String(b.linkedin_url)));
+      if (w && w.bad) { c.bad = true; c.text = w.text; } else if (w && w.text) c.text = [c.text, w.text].filter(Boolean).join(' ');
+      const sure = !c.bad && !c.text;
+      rows.push({ timestamp: ts, code: r.code, creative_id: cid, type: 'linkedin', value: url, status: c.bad ? 'flagged' : sure ? 'verified' : 'submitted', taken_on: c.on, flag: c.text, checked_by: sure ? 'website' : '' });
     }
-    if (b.screenshot && b.screenshot.data) {
+    if (b.screenshot && (b.screenshot.data || b.dry)) {             // dry = only tell the person what the check finds, save nothing
       const s = b.screenshot;
       if (!/^image\/(png|jpe?g|webp)$/.test(s.mime || '')) throw new Error('screenshot must be an image');
-      const bytes = Utilities.base64Decode(s.data);
+      const bytes = b.dry ? [] : Utilities.base64Decode(s.data);
       if (bytes.length > 6 * 1024 * 1024) throw new Error('screenshot too large (max 6 MB)');
       const c = checkPhoto_(r.code, cr, s, bytes, all);
-      if (!c.bad) {                                      // is it really the college post?
-        const w = checkWords_(typeof s.words === 'string' ? s.words.slice(0, 4000) : null, cr)   // read on the person's own device; the words are not stored;
-        if (w.bad) { c.bad = true; c.text = w.text; } else if (w.text) c.text = [c.text, w.text].filter(Boolean).join(' ');
+      let sure = false;
+      if (!c.bad) {                                      // is it today's Status of this very post?
+        const words = typeof s.words === 'string' ? s.words.slice(0, 4000) : null;      // read on the person's own device; the words are not stored
+        const w = checkWords_(words, cr, media_()[cid], s.match), posted = statusTime_(words || '', c.on), old = oldStatus_(posted, c.on, cr), lent = borrowed_(words || '', r.code, cid, posted, c, s.how, all);
+        c.posted = posted;
+        if (old) { c.bad = true; c.text = old; }
+        else if (lent.bad) { c.bad = true; c.text = lent.text; }
+        else if (w.bad) { c.bad = true; c.text = w.text; }
+        else {
+          if (posted && w.post && /^Please check the date/.test(c.text)) c.text = '';    // WhatsApp's own time answers it
+          c.text = [c.text, w.text, lent.text].filter(Boolean).join(' ');
+          if (!posted && !c.text) c.text = 'Please check: the time of the Status could not be read.';
+          sure = !c.text && w.college && w.post && w.screen;
+        }
       }
+      if (b.dry) return { ok: true, statuses: [{ type: 'wa_status', status: c.bad ? 'flagged' : sure ? 'accepted' : 'submitted', flag: c.text }] };
       const file = proofFolder_().createFile(Utilities.newBlob(bytes, s.mime, r.code + '_' + cid + '_' + ts.slice(0, 16).replace(/[:T]/g, '-') + '.' + s.mime.split('/')[1]));
-      rows.push({ timestamp: ts, code: r.code, creative_id: cid, type: 'wa_status', value: file.getUrl(), status: c.bad ? 'flagged' : 'submitted', file_hash: c.hash, look: c.look, taken_on: c.on, flag: c.text });
+      rows.push({ timestamp: ts, code: r.code, creative_id: cid, type: 'wa_status', value: file.getUrl(), status: c.bad ? 'flagged' : sure ? 'accepted' : 'submitted', file_hash: c.hash, look: c.look, taken_on: c.on, flag: c.text, checked_by: sure ? 'website' : '', posted_on: c.posted || '' });
     }
     if (!rows.length) throw new Error('add your LinkedIn link or a Status screenshot');
-    appendRows_('proofs', rows);
+    locked_(() => {                                               // two people sending the same thing at the same moment: only the first counts
+      const now = readTab_('proofs').filter(p => p.status !== 'rejected' && p.status !== 'flagged');
+      rows.filter(x => x.status !== 'flagged').forEach(x => { if (now.some(p => p.type === x.type && (x.type === 'linkedin' ? postKey_(p.value) === postKey_(x.value) : p.file_hash === x.file_hash))) throw new Error('This proof was already sent.'); });
+      addRows_('proofs', rows);
+    });
     return { ok: true, statuses: rows.map(x => ({ type: x.type, status: x.status, flag: x.status === 'flagged' ? x.flag : '' })) };
   },
 
@@ -645,7 +722,9 @@ const OPS = {
     };
     if (r.role === 'admin') {
       out.pending = readTab_('proofs').map(p => Object.assign({ row: p._row }, p)).filter(p => p.status === 'submitted' || p.status === 'flagged').slice(-300);
+      out.sure = readTab_('proofs').map(p => Object.assign({ row: p._row }, p)).filter(p => p.checked_by === 'website' && (p.status === 'accepted' || p.status === 'verified') && String(p.timestamp).slice(0, 10) >= day_(-1)).slice(-200).reverse();
       out.creatives = readTab_('creatives').sort((x, y) => (x.date < y.date ? 1 : -1)).slice(0, 30);
+      const md = media_(); out.creatives.forEach(c => c.media = (md[c.creative_id] || []).filter(x => x.kind !== 'strip').map(x => ({ id: x.id, kind: x.kind, name: x.name })));
       out.users = readTab_('users').map(u => ({ email: u.email, name: u.name, role: u.role, institution: u.institution, depts: u.depts }));
     }
     if (r.role === 'admin') out.registrations = readTab_('registrations').filter(x => x.status === 'pending').map(x => Object.assign({ row: x._row }, x));
@@ -685,8 +764,12 @@ const OPS = {
     if (!(row >= 2 && row <= sh.getLastRow())) throw new Error('proof not found');
     const status = String(b.status);
     if (['verified', 'accepted', 'rejected'].indexOf(status) < 0) throw new Error('bad status');
-    if (['submitted', 'flagged'].indexOf(sh.getRange(row, head.indexOf('status') + 1).getDisplayValue()) < 0) throw new Error('already checked by someone else, please refresh');
+    const p = readTab_('proofs').find(x => x._row === row);
+    if (!p || (b.ts && String(p.timestamp) !== String(b.ts))) throw new Error('the list has changed, please refresh');
+    const undo = status === 'rejected' && p.checked_by === 'website' && (p.status === 'accepted' || p.status === 'verified');
+    if (['submitted', 'flagged'].indexOf(p.status) < 0 && !undo) throw new Error('already checked by someone else, please refresh');
     sh.getRange(row, head.indexOf('status') + 1).setValue(status);
+    if (head.indexOf('checked_by') >= 0) sh.getRange(row, head.indexOf('checked_by') + 1).setValue(me.email);
     return { ok: true };
   },
 
@@ -738,6 +821,7 @@ function recordClick_(p) {
   const creative = String(p.cr || '');
   if (!/^[A-Z]{2,6}\d{2,5}$/.test(code) || !/^[a-z0-9_-]{1,20}$/i.test(creative)) return json_({ ok: false });
   if (!readTab_('faculty').some(r => r.code === code)) return json_({ ok: false });
+  if (!readTab_('creatives').some(r => r.creative_id === creative)) return json_({ ok: false });
   appendRows_('clicks', [{ timestamp: now_(), code: code, creative_id: creative, visitor: String(p.v || '').slice(0, 40) }]);
   const cr = readTab_('creatives').find(r => r.creative_id === creative);
   return json_({ ok: true, target: cr ? cr.asset_url : null });
@@ -765,20 +849,87 @@ function onProofSubmit(e) {
 
 /* ------------------------------------------------------------------ helpers */
 
-/** Compares the words found in the screenshot with the college names, the share link and the title of the post. */
-function checkWords_(text, cr) {
-  if (text === null) return { bad: false, text: 'Please check the picture: its words could not be read automatically.' };
-  const flat = String(text).toLowerCase().replace(/[^a-z0-9]/g, ''), words = String(text).toLowerCase().split(/[^a-z0-9]+/);
-  const college = /jnn|kjn/.test(flat) || flat.indexOf('research274') >= 0;
-  const want = [...new Set(String(cr.title).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3 && !/^(from|with|this|that|your|post|video|college|institute|share|newest|page|instagram|linkedin|facebook|youtube)$/.test(w)))];
-  const hit = want.filter(w => words.indexOf(w) >= 0 || (w.length > 5 && flat.indexOf(w) >= 0)).length;
-  const post = flat.indexOf(String(cr.creative_id).toLowerCase().replace(/[^a-z0-9]/g, '')) >= 0 || (want.length > 0 && hit * 2 >= want.length);
-  if (!college) return { bad: true, text: 'Not a college post. The name J.N.N' + (post ? '' : ' or this post') + ' was not found in the screenshot.' };
-  const notes = [];
-  if (!post) notes.push('Please check: J.N.N is in the picture, but not the title of this post.');
-  if (!/\b(you|status|today|yesterday|just now|minutes? ago|hours? ago|views?|viewed|reply)\b/i.test(text)) notes.push('Please check: this does not look like a WhatsApp Status screen.');
-  return { bad: false, text: notes.join(' ') };
+/** Is this the college post of this task, on a WhatsApp Status? Uses the words found in the picture, the title, the share link, and the photos of the task. */
+function checkWords_(text, cr, media, match) {
+  const pics = (media || []).filter(m => m.kind === 'photo'), at = m => Number((match || {})[m.id]) || 0, strips = (media || []).filter(m => m.kind === 'strip');
+  const film = (media || []).some(m => m.kind === 'video') && !(strips.length && strips.every(m => (match || {})[m.id] != null));   // a video that could not be compared
+  const read = text !== null, flat = String(text || '').toLowerCase().replace(/[^a-z0-9]/g, ''), words = String(text || '').toLowerCase().split(/[^a-z0-9]+/);
+  const has = w => words.indexOf(w) >= 0 || (w.length > 5 && flat.indexOf(w) >= 0), part = list => (list.length ? list.filter(has).length / list.length : 0);
+  const list = m => { const l = titleWords_(m.words).filter(w => !/^(engineering|autonomous|affiliated|approved|university|arts|science|kannigaipair|chennai)$/.test(w)); return l.length >= 3 ? l : []; };
+  const want = titleWords_(cr.title), poster = Math.max(0, ...pics.map(m => part(list(m))));
+  // Posters of one college often share a design. So if a photo of the task has words, some of them must be in the screenshot too.
+  const plain = words.filter(w => /^[a-z]{5,}$/.test(w) && !/^(status|today|yesterday|institute|engineering|college|arts|science|research274|github|outreach|tracker)$/.test(w)).length < 3;   // hardly any words could be read
+  const same = strips.some(m => at(m) >= 0.9) || pics.some(m => at(m) >= 0.97 || (at(m) >= 0.92 && plain) || (at(m) >= 0.8 && (!list(m).length || part(list(m)) >= 0.4 || part(want) >= 0.5)));
+  const college = same || poster >= 0.6 || /jnn|kjn/.test(flat) || flat.indexOf('research274') >= 0;
+  const post = same || poster >= 0.5 || flat.indexOf(String(cr.creative_id).toLowerCase().replace(/[^a-z0-9]/g, '')) >= 0 || (want.length > 0 && part(want) >= 0.5);
+  // The owner sees "You" or "My status" above the time. A Status of somebody else shows that person's name there.
+  const time = '(?:today|yesterday|just now|\\d{1,2}\\s*(?:m|min|mins|minutes?|h|hours?)\\s*ago|\\d{1,2}[:.]\\d{2})', screen = new RegExp('\\b(?:my status|you)\\b[\\s\\S]{0,30}?\\b' + time, 'i').test(text || ''), any = new RegExp('\\b' + time, 'i').test(text || '');
+  const out = (bad, t) => ({ bad: bad, text: t, college: college, post: post, screen: screen });
+  if (!read && !same) return out(false, 'Please check the picture: its words could not be read automatically.');
+  if (!college) return out(true, 'Not a college post. The name J.N.N was not found in the screenshot.');
+  if (!post && (want.length || pics.length) && !film) return out(true, 'Not this post. The title "' + cr.title + '"' + (pics.length ? ' or its photo' : '') + ' was not found. This may be another or an older college post. If it is the right post, add its title as the caption of your Status.');
+  if (!post) return out(false, 'Please check: J.N.N is in the picture, but the website could not tell which post it is.');
+  if (!screen) return out(false, any ? 'Please check: "You" or "My status" is not at the top, so this may be the Status of another person.' : 'Please check: the name and time that WhatsApp shows at the top of a Status were not found.');
+  return out(false, '');
 }
+function mediaFolder_() {
+  const id = props.getProperty('MEDIA_FOLDER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* recreate below */ } }
+  const f = DriveApp.createFolder('JNN Outreach Tracker - Photos and videos to share');
+  props.setProperty('MEDIA_FOLDER_ID', f.getId());
+  return f;
+}
+/** Complete photos and videos of each task: { creative_id: [{ id, kind, parts, name, mime, size, words }] } */
+function media_() {
+  const by = {}, out = {};
+  readTab_('media').forEach(x => { if (x.creative_id === 'removed') return; const m = by[x.media_id] = by[x.media_id] || { id: x.media_id, cid: x.creative_id, kind: x.kind, parts: Number(x.parts), name: x.name, mime: x.mime, size: Number(x.size), words: x.words, got: {} }; m.got[x.part] = 1; });
+  Object.keys(by).forEach(k => { const m = by[k]; if (Object.keys(m.got).length === m.parts) (out[m.cid] = out[m.cid] || []).push(m); });
+  return out;
+}
+/** When WhatsApp says the Status was put up ("Today at 13:19", "Yesterday, 6:05 pm"), as yyyy-MM-dd HH:mm. */
+function statusTime_(text, on) {
+  const ago = String(text).match(/\b(just now|(\d{1,2})\s*(m|min|mins|minutes?|h|hours?)\s*ago)\b/i);
+  if (ago && on && on.length > 10) return Utilities.formatDate(new Date(new Date(on.replace(' ', 'T') + ':00+05:30').getTime() - Number(ago[2] || 0) * (/^h/i.test(ago[3] || '') ? 36e5 : 6e4)), TZ, "yyyy-MM-dd'T'HH:mm:ssXXX").slice(0, 16).replace('T', ' ');
+  // Small letters are sometimes read a little wrong ("Vesteday 0915"). Any sign of "yesterday" counts first.
+  const y = String(text).match(/\b([yv]es\w{0,3}day)\b[\s,.]*(?:a[tlr])?\s*o?(\d{1,2})\s*[:.]?\s*(\d{2})\s*([ap])?\.?\s*m?/i);
+  const m = y || String(text).match(/\b(today)\b[\s,.]*(?:at)?\s*(\d{1,2})\s*[:.]?\s*(\d{2})\b\s*([ap])?\.?\s*m?/i);
+  if (!m || Number(m[2]) > 23 || Number(m[3]) > 59) return '';
+  let h = Number(m[2]) % (m[4] ? 12 : 24); if (/p/i.test(m[4] || '')) h += 12;
+  const base = new Date((on ? on.slice(0, 10) : day_(0)) + 'T12:00:00+05:30').getTime() - (y ? 864e5 : 0);
+  return Utilities.formatDate(new Date(base), TZ, 'yyyy-MM-dd') + ' ' + ('0' + h).slice(-2) + ':' + m[3];
+}
+/** Is it the screenshot of a colleague? Looks at the personal code in the link, and at the same picture with the same Status time. */
+function borrowed_(text, code, cid, posted, c, how, all) {
+  const m = String(text).toLowerCase().replace(/\s/g, '').match(/[?&]f=([a-z]{2,6}\d{2,5})(?!\d)/), ms = v => new Date(v.replace(' ', 'T') + ':00+05:30').getTime();
+  if (m && m[1].toUpperCase() !== code && readTab_('faculty').some(f => f.code === m[1].toUpperCase())) return { bad: true, text: 'Not your Status. The link in this picture belongs to another person.' };
+  const twin = all.find(p => p.type === 'wa_status' && p.code !== code && p.creative_id === cid && p.status !== 'rejected' && lookGap_(p.look, c.look) <= 10 && (!posted || !p.posted_on || Math.abs(ms(p.posted_on) - ms(posted)) <= 6e4));
+  if (!twin) return { bad: false, text: '' };
+  if (posted && twin.posted_on && how === 'file') return { bad: true, text: 'Repeated photo. It is the same as the screenshot that ' + twin.code + ' sent.' };
+  return { bad: false, text: 'Please check: it looks the same as the screenshot sent by ' + twin.code + '.' };
+}
+/** Compares WhatsApp's own time with the date of the photo and with the clock. Returns a reason if the photo is old. */
+function oldStatus_(posted, on, cr) {
+  if (!posted) return '';
+  const ms = v => new Date(v.replace(' ', 'T') + ':00+05:30').getTime(), t = posted.slice(11), from = cr.added || cr.date;
+  if (posted.slice(0, 10) < from) return 'Old photo. This Status was put up on ' + nice_(posted) + ', but this task is of ' + nice_(from) + '.';
+  if (ms(posted) > Date.now() + 18e4) return 'Old photo. WhatsApp shows ' + t + ' in the picture, but that time has not come yet today.';
+  if (on.length > 10 && ms(posted) > ms(on) + 18e4) return 'Old photo. WhatsApp shows ' + t + ' in the picture, but the photo was made at ' + on.slice(11) + '.';
+  return '';
+}
+/** Whose LinkedIn post is it, and is it about the college? No text = the website accepts it. made = the link came from LinkedIn's own Copy link button, so the post exists. */
+function whosePost_(url, code, profile, cr, made) {
+  const low = v => { try { return decodeURIComponent(String(v || '')).toLowerCase(); } catch (e) { return String(v || '').toLowerCase(); } };
+  const slug = v => (low(v).match(/linkedin\.com\/in\/([^\/?#]+)/) || [])[1] || '', m = low(url).match(/linkedin\.com\/posts\/([^_\/?#]+)_([^\/?#]*)/);
+  if (!m) return { bad: false, text: 'Please check: this link does not show whose post it is.' };
+  if (m[1] !== slug(profile)) {
+    const f = readTab_('faculty').find(x => x.code !== code && slug(x.linkedin) === m[1]);
+    return f ? { bad: true, text: 'Not your post. This LinkedIn post belongs to ' + f.name + '.' } : { bad: false, text: 'Please check: the post is from the LinkedIn profile "' + m[1] + '", which is not the profile saved for this person.' };
+  }
+  const about = m[2].replace(/-(activity|share|ugcpost)-\d.*$/, '');
+  if (!/jnn|kjn|j-n-n|k-j-n/.test(about) && !titleWords_(cr.title).some(w => about.split('-').indexOf(w) >= 0)) return { bad: false, text: 'Please check: the link does not show that the post is about the college.' };
+  return { bad: false, text: made ? '' : 'Please open the link once. It was not made with the Copy link button of LinkedIn.' };
+}
+function titleWords_(t) { return [...new Set(String(t).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3 && !/^(from|with|this|that|your|post|video|photo|college|institute|share|newest|page|instagram|linkedin|facebook|youtube)$/.test(w)))]; }
 function proofFolder_() {
   const id = props.getProperty('PROOF_FOLDER_ID');
   if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* recreate below */ } }
@@ -809,9 +960,10 @@ function readTab_(tab) {
   }).filter(Boolean);
 }
 
-const EXTRA = { creatives: ['institution', 'platform', 'added', 'about'], proofs: ['file_hash', 'look', 'taken_on', 'flag'] };
-function appendRows_(tab, rows) {
-  if (!rows.length) return;
+const EXTRA = { creatives: ['institution', 'platform', 'added', 'about'], proofs: ['file_hash', 'look', 'taken_on', 'flag', 'checked_by', 'posted_on'] };
+/** Adds rows. One request at a time, so that two people who send at the same moment never overwrite each other. */
+function appendRows_(tab, rows) { if (rows.length) locked_(() => addRows_(tab, rows)); }
+function addRows_(tab, rows) {
   const sh = sheet_(tab);
   if (EXTRA[tab]) {
     const h0 = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0], add = EXTRA[tab].filter(c => h0.indexOf(c) < 0);
@@ -891,7 +1043,8 @@ function evaluate_(day) {
   const creatives = readTab_('creatives').filter(c => c.date === day), leave = {}, proof = {}, clicks = {}, last = {}, out = [];
   readTab_('leave').forEach(x => { if (x.date === day) leave[x.code] = 1; });
   readTab_('proofs').sort((a, b) => (a.timestamp < b.timestamp ? -1 : 1)).forEach(p => {
-    if (String(p.timestamp).slice(0, 16) <= until) proof[p.code + '|' + p.creative_id + '|' + p.type] = String(p.status).trim().toLowerCase();
+    const k = p.code + '|' + p.creative_id + '|' + p.type;
+    if (String(p.timestamp).slice(0, 16) <= until && proof[k] !== 'accepted' && proof[k] !== 'verified') proof[k] = String(p.status).trim().toLowerCase();
   });
   readTab_('clicks').filter(c => String(c.timestamp).slice(0, 16) <= until).sort((a, b) => (a.timestamp < b.timestamp ? -1 : 1)).forEach(c => {
     const k = c.code + '|' + c.creative_id, v = k + '|' + c.visitor, t = new Date(c.timestamp).getTime(), prev = last[v]; last[v] = t;
@@ -961,7 +1114,7 @@ function reports_(slot, day, res) {
 
 /** Run once from the editor (choose setup, click Run): asks for permission and sets the daily timers. Sends nothing. */
 function setup() {
-  proofFolder_(); readTab_('users'); Object.keys(NEW_TABS).forEach(sheet_); MailApp.getRemainingDailyQuota();
+  proofFolder_(); mediaFolder_(); readTab_('users'); Object.keys(NEW_TABS).forEach(sheet_); MailApp.getRemainingDailyQuota();
   UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=x', { muteHttpExceptions: true });
   ScriptApp.getProjectTriggers().forEach(t => { if (/^job/.test(t.getHandlerFunction())) ScriptApp.deleteTrigger(t); });
   [['jobFeed', 10, 5], ['job5pm', 17, 5], ['job7pm', 19, 0], ['jobFinal', 19, 50]].forEach(j => ScriptApp.newTrigger(j[0]).timeBased().inTimezone(TZ).everyDays(1).atHour(j[1]).nearMinute(j[2]).create());
