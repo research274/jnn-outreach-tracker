@@ -506,17 +506,23 @@ function registerView(w) {
     <label>Full name<input class="ctl" id="gN" value="${esc(w.name)}" autocomplete="name"></label>
     <div class="two"><label>I am<select class="ctl" id="gR"><option value="faculty">Faculty</option><option value="hod">HoD</option><option value="principal">Principal</option></select></label>
     <label>College<select class="ctl" id="gI"><option value="">Choose</option>${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></label>
-    <label id="gDL">Department<select class="ctl" id="gD"></select><input class="ctl" id="gO" placeholder="Type your department" hidden></label>
+    <label id="gDL"><span id="gDT">Department</span><select class="ctl" id="gD"></select><input class="ctl" id="gO" placeholder="Type your department" hidden></label>
     <label>Mobile number (WhatsApp)<input class="ctl" id="gP" inputmode="tel" autocomplete="tel" placeholder="10 digits"></label></div>
     <label>LinkedIn profile link<input class="ctl" id="gL" inputmode="url" placeholder="https://www.linkedin.com/in/your-name"></label>
     <p class="muted small">Your number and LinkedIn link are seen by the administrator. Your HoD and Principal can open your LinkedIn link to check outreach activity.</p>
     <button class="btn" id="gGo">Send registration</button><div class="msg" id="gM"></div></div>`;
   const dom = String(w.email).split("@")[1]; $("#gI").value = {"jnncollege.edu.in":"JNNCAS","kjnec.in":"KJNEC","jnn.edu.in":"JNNIE"}[dom] || ""; $("#gI").disabled = dom === "jnncollege.edu.in" || dom === "kjnec.in";
-  const fillD = () => { const L = (w.depts||{})[$("#gI").value] || []; $("#gD").innerHTML = `<option value="">Choose</option>` + L.map(d => `<option>${esc(d)}</option>`).join("") + ($("#gI").value === "JNNIE" ? `<option value="*">Other</option>` : ""); if (L.length === 1) $("#gD").value = L[0]; $("#gO").hidden = true; };
-  fillD(); $("#gI").onchange = fillD; $("#gD").onchange = () => { $("#gO").hidden = $("#gD").value !== "*"; if (!$("#gO").hidden) $("#gO").focus(); };
-  $("#gR").onchange = () => $("#gDL").hidden = $("#gR").value === "principal";
+  // an HoD may look after several departments or branches, so HoDs get tick boxes
+  const fillD = () => { const inst = $("#gI").value, L = (w.depts||{})[inst] || [], role = $("#gR").value, arts = inst === "JNNCAS", many = role === "hod" && L.length > 1; let box = $("#gB");
+    if (!box) { box = document.createElement("div"); box.id = "gB"; $("#gDL").after(box); }
+    $("#gDT").textContent = arts ? "Branch" : "Department"; $("#gO").placeholder = arts ? "Type your subject, e.g. Mathematics" : "Type your department";
+    $("#gDL").hidden = role === "principal" || many; box.hidden = !many; $("#gO").hidden = true;
+    box.innerHTML = many ? `<b class="small">${arts ? "Branches" : "Departments"} you head (tick all)</b>` + L.map(d => `<label style="font-weight:400;margin:6px 0"><input type="checkbox" class="gC" value="${esc(d)}"> ${esc(d)}</label>`).join("") : "";
+    $("#gD").innerHTML = `<option value="">Choose</option>` + L.map(d => `<option>${esc(d)}</option>`).join("") + (inst === "KJNEC" ? "" : `<option value="*">Other</option>`); if (L.length === 1) $("#gD").value = L[0]; };
+  const dept = () => !$("#gB").hidden ? [...document.querySelectorAll(".gC:checked")].map(x => x.value).join(",") : $("#gD").value === "*" ? $("#gO").value : $("#gD").value;
+  fillD(); $("#gI").onchange = $("#gR").onchange = fillD; $("#gD").onchange = () => { $("#gO").hidden = $("#gD").value !== "*"; if (!$("#gO").hidden) $("#gO").focus(); };
   $("#gGo").onclick = async () => { const m = $("#gM"); m.className = "msg"; m.textContent = "Sending…"; $("#gGo").disabled = true;
-    try { await api("register", {name: $("#gN").value, role: $("#gR").value, institution: $("#gI").value, dept: $("#gD").value === "*" ? $("#gO").value : $("#gD").value, phone: $("#gP").value, linkedin: $("#gL").value}); start(); }
+    try { await api("register", {name: $("#gN").value, role: $("#gR").value, institution: $("#gI").value, dept: dept(), phone: $("#gP").value, linkedin: $("#gL").value}); start(); }
     catch (e) { m.className = "msg err"; m.textContent = e.message; $("#gGo").disabled = false; } };
 }
 
