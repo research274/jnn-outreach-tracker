@@ -18,7 +18,7 @@ const q = new URLSearchParams(location.search);
 let v = "";
 try { v = localStorage.getItem("jnn_v") || Math.random().toString(36).slice(2, 12); localStorage.setItem("jnn_v", v); } catch (e) {}
 const url = `${API}?action=click&cr=${encodeURIComponent(q.get("c") || "")}&f=${encodeURIComponent(q.get("f") || "")}&v=${v}`;
-const go = t => location.replace(t || FALLBACK);
+const go = t => location.replace(/^https:\/\//.test(t || "") ? t : FALLBACK);
 let own = "";
 try { const o = JSON.parse(localStorage.getItem("jnn_own") || "{}"); if (o.code && o.code === String(q.get("f")).toUpperCase()) own = o.to[q.get("c")] || ""; } catch (e) {}
 if (/^https:\/\//.test(own)) go(own);                       // the faculty member's own opening is not counted
