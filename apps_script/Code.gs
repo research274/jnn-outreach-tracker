@@ -12,6 +12,7 @@
  *   creatives  creative_id, date, title, asset_url, linkedin_post_url, institution, platform, added  (one row = one task)
  *   proofs     timestamp, code, creative_id, type, value, status
  *   clicks     timestamp, code, creative_id, visitor
+ *   shares     timestamp, code, creative_id  (the person confirmed sending the link on WhatsApp)
  *   leave      code, date, reason
  *   status     date, slot, code, creative_id, result, missing, clicks
  *   actions    timestamp, date, by_role, by_name, dept, target, action, note
@@ -49,6 +50,7 @@ const DEADLINE = '19:30';            // proofs and clicks after this do not coun
 const TASK_LABEL = { linkedin: 'LinkedIn repost or comment', wa_share: 'WhatsApp share', wa_status: 'WhatsApp Status' };
 /** Tabs the script makes by itself when first needed. */
 const NEW_TABS = {
+  shares: ['timestamp', 'code', 'creative_id'],
   registrations: ['timestamp', 'email', 'name', 'role', 'institution', 'dept', 'phone', 'linkedin', 'status', 'decided_by'],
   posts: ['timestamp', 'date', 'institution', 'platform', 'url', 'caption', 'by'],
   li_checks: ['timestamp', 'date', 'code', 'creative_id', 'kind', 'count', 'by']
@@ -398,6 +400,21 @@ function tellNew_(tasks) {
 function pages_() {
   return PAGES.map(p => ({ institution: p.institution, instagram: p.instagram, linkedin: p.linkedin || props.getProperty('PAGES_' + p.institution + '_LINKEDIN') || '', x: p.x, youtube: 'https://www.youtube.com/channel/' + p.youtube }));
 }
+/** Short links from the phone app (lnkd.in) are opened to get the full LinkedIn address; tracking codes are removed. */
+function fullLink_(text) {
+  let u = (String(text || '').match(/(?:https?:\/\/)?(?:[a-z]{2,3}\.|m\.)?(?:lnkd\.in|linkedin\.com)\/\S+/i) || [String(text || '')])[0].trim();
+  if (/^(?:https?:\/\/)?(?:[a-z]{2,3}\.|m\.)?(?:lnkd\.in|linkedin\.com)\//i.test(u)) u = 'https://' + u.replace(/^https?:\/\//i, '');
+  for (let i = 0; i < 4 && /^https:\/\/(www\.)?lnkd\.in\/[\w\-\/?=&.%]+$/i.test(u); i++) {
+    let to = '';
+    try {
+      const h = UrlFetchApp.fetch(u, { followRedirects: false, muteHttpExceptions: true }).getHeaders();
+      to = String(h.Location || h.location || '');
+    } catch (e) { console.error('short link: ' + e.message); }
+    if (!to) throw new Error('LinkedIn did not open this short link. Please try again in a minute');
+    u = to;
+  }
+  return /^https:\/\/([a-z]{2,3}\.|m\.)?linkedin\.com\/(posts|feed\/update)\//i.test(u) && !/[?&]commentUrn=/i.test(u) ? u.replace(/[?#].*$/, '') : u;
+}
 function platform_(url) {
   const m = String(url).match(/^https:\/\/(?:[a-z]{2,3}\.|www\.|m\.)?(instagram\.com|linkedin\.com|x\.com|twitter\.com|facebook\.com|youtube\.com|youtu\.be)\/\S+$/i);
   return m ? { 'instagram.com': 'instagram', 'linkedin.com': 'linkedin', 'x.com': 'x', 'twitter.com': 'x', 'facebook.com': 'facebook', 'youtube.com': 'youtube', 'youtu.be': 'youtube' }[m[1].toLowerCase()] : '';
@@ -425,6 +442,7 @@ const OPS = {
     const have = {}; readTab_('posts').forEach(x => have[x.url] = 1);
     const rows = [], bad = [];
     (String(b.links || '').replace(/&amp;/g, '&').match(/https?:\/\/[^\s"'<>]+/g) || []).slice(0, 30).forEach(u => {
+      if (/lnkd\.in\//i.test(u)) try { u = fullLink_(u); } catch (e) { console.error(e.message); }
       const pf = platform_(u);
       if (!pf) bad.push(u); else if (!have[u]) { have[u] = 1; rows.push({ timestamp: now_(), date: day_(0), institution: b.institution, platform: pf, url: u, caption: String(b.caption || '').slice(0, 160), by: me.email }); }
     });
@@ -460,9 +478,10 @@ const OPS = {
     const r = roleOf_(me, b.as);
     if (r.role === 'faculty') throw new Error('not allowed');
     const fac = readTab_('faculty').filter(f => canSeeFaculty_(r, f)), d7 = day_(-6), d30 = day_(-29), out = {};
-    fac.forEach(f => out[f.code] = { code: f.code, clicks7: 0, clicks30: 0, status7: 0, status30: 0, li7: 0, li30: 0, react30: 0, seen: '', shots: [] });
+    fac.forEach(f => out[f.code] = { code: f.code, clicks7: 0, clicks30: 0, shares7: 0, status7: 0, status30: 0, li7: 0, li30: 0, react30: 0, seen: '', shots: [] });
     const day = v => String(v).slice(0, 10);
     const seenClick = {};
+    readTab_('shares').forEach(x => { if (out[x.code] && day(x.timestamp) >= d7) out[x.code].shares7++; });
     readTab_('clicks').sort((x, y) => (x.timestamp < y.timestamp ? -1 : 1)).forEach(c => {
       const o = out[c.code], d = day(c.timestamp); if (!o || d < d30) return;
       const k = c.code + '|' + c.creative_id + '|' + c.visitor, t = new Date(c.timestamp).getTime(), last = seenClick[k]; seenClick[k] = t;
@@ -530,7 +549,7 @@ const OPS = {
     const mineRow = readTab_('faculty').find(f => f.code === r.code) || {};
     const creatives = readTab_('creatives').filter(c => c.date >= since && (c.added || c.date) <= today && taskFor_(c, mineRow.institution)).sort((a, b) => (a.date < b.date ? 1 : -1));
     const proofs = readTab_('proofs').filter(p => p.code === r.code);
-    const clicks = readTab_('clicks').filter(c => c.code === r.code);
+    const clicks = readTab_('clicks').filter(c => c.code === r.code), shares = readTab_('shares').filter(c => c.code === r.code);
     const site = props.getProperty('SITE_URL') || SITE;
     return {
       code: r.code, today: today, profile: { phone: mineRow.phone || '', linkedin: mineRow.linkedin || '' },
@@ -542,11 +561,25 @@ const OPS = {
         return {
           id: c.creative_id, date: c.date, title: c.title, asset: c.asset_url, linkedin_post: c.linkedin_post_url,
           share_link: site + 'r/?c=' + encodeURIComponent(c.creative_id) + '&f=' + encodeURIComponent(r.code),
-          clicks: clicks.filter(k => k.creative_id === c.creative_id).length,
+          clicks: clicks.filter(k => k.creative_id === c.creative_id).length, shares: shares.filter(k => k.creative_id === c.creative_id).length,
           platform: c.platform || '', linkedin: last('linkedin'), wa_status: last('wa_status'), li_info: info('linkedin'), st_info: info('wa_status')
         };
       })
     };
+  },
+
+  /** Counts of the person's own share links. With creative_id: first records "I sent it on WhatsApp". */
+  share_counts: (me, b) => {
+    const r = me.roles.find(x => x.role === 'faculty');
+    if (!r) throw new Error('not registered as faculty');
+    if (b.creative_id) {
+      const cid = String(b.creative_id);
+      if (!readTab_('creatives').some(c => c.creative_id === cid)) throw new Error('unknown task');
+      if (readTab_('shares').filter(x => x.code === r.code && x.creative_id === cid).length < 50) appendRows_('shares', [{ timestamp: now_(), code: r.code, creative_id: cid }]);
+    }
+    const out = {}, add = (tab, k) => readTab_(tab).filter(x => x.code === r.code).forEach(x => { const o = out[x.creative_id] = out[x.creative_id] || { shares: 0, clicks: 0 }; o[k]++; });
+    add('shares', 'shares'); add('clicks', 'clicks');
+    return { counts: out };
   },
 
   /** Faculty sends LinkedIn link and/or WhatsApp Status screenshot for one creative. */
@@ -558,8 +591,8 @@ const OPS = {
     if (!cr) throw new Error('unknown task');
     const ts = now_(), rows = [], all = readTab_('proofs');
     if (b.linkedin_url) {
-      const url = String(b.linkedin_url).trim();
-      if (!/^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/(feed\/update|posts|in\/[^/]+\/recent-activity)\/\S+/.test(url)) throw new Error('that is not a link to a LinkedIn post. Open your post, click the three dots, then Copy link to post');
+      const url = fullLink_(b.linkedin_url);
+      if (!/^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/(feed\/update|posts|in\/[^/]+\/recent-activity)\/\S+/i.test(url)) throw new Error('that is not a link to a LinkedIn post. Open your post, click the three dots, then Copy link to post');
       const c = checkLink_(r.code, cr, url, all);
       rows.push({ timestamp: ts, code: r.code, creative_id: cid, type: 'linkedin', value: url, status: c.bad ? 'flagged' : 'submitted', taken_on: c.on, flag: c.text });
     }
@@ -659,7 +692,7 @@ const OPS = {
     if (readTab_('creatives').some(c => c.creative_id === id)) throw new Error('that creative ID is already used');
     const date = String(b.date || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('date must be YYYY-MM-DD');
-    appendRows_('creatives', [{ creative_id: id, date: date, title: String(b.title || '').slice(0, 120), asset_url: String(b.asset || ''), linkedin_post_url: String(b.linkedin || ''), institution: String(b.institution || 'ALL'), platform: '', added: date < day_(0) ? date : day_(0) }]);
+    appendRows_('creatives', [{ creative_id: id, date: date, title: String(b.title || '').slice(0, 120), asset_url: String(b.asset || ''), linkedin_post_url: b.linkedin ? fullLink_(b.linkedin) : '', institution: String(b.institution || 'ALL'), platform: '', added: date < day_(0) ? date : day_(0) }]);
     return { ok: true, mailed: date === day_(0) ? tellNew_(todays_().filter(c => c.creative_id === id)) : 0 };
   },
 
@@ -713,7 +746,7 @@ function onProofSubmit(e) {
   const creative = pick('Creative ID').trim();
   const rows = [];
   if (pick('LinkedIn post or comment link')) {
-    const url = pick('LinkedIn post or comment link').trim();
+    let url = pick('LinkedIn post or comment link').trim(); try { url = fullLink_(url); } catch (e) { console.error(e.message); }
     const valid = /^https:\/\/(www\.)?linkedin\.com\/(feed\/update|posts)\//.test(url);
     const reused = readTab_('proofs').some(r => r.value === url);
     rows.push({ timestamp: now_(), code, creative_id: creative, type: 'linkedin', value: url, status: valid && !reused ? 'submitted' : 'rejected' });
