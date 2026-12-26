@@ -511,8 +511,8 @@ function registerView(w) {
     <label>LinkedIn profile link<input class="ctl" id="gL" inputmode="url" placeholder="https://www.linkedin.com/in/your-name"></label>
     <p class="muted small">Your number and LinkedIn link are seen by the administrator. Your HoD and Principal can open your LinkedIn link to check outreach activity.</p>
     <button class="btn" id="gGo">Send registration</button><div class="msg" id="gM"></div></div>`;
-  const dom = String(w.email).split("@")[1]; $("#gI").value = {"jnncollege.edu.in":"JNNCAS","kjnec.in":"KJNEC","jnn.edu.in":"JNNIE"}[dom] || "";
-  const fillD = () => { const L = (w.depts||{})[$("#gI").value] || []; $("#gD").innerHTML = `<option value="">Choose</option>` + L.map(d => `<option>${esc(d)}</option>`).join("") + `<option value="*">Other</option>`; $("#gO").hidden = true; };
+  const dom = String(w.email).split("@")[1]; $("#gI").value = {"jnncollege.edu.in":"JNNCAS","kjnec.in":"KJNEC","jnn.edu.in":"JNNIE"}[dom] || ""; $("#gI").disabled = dom === "jnncollege.edu.in" || dom === "kjnec.in";
+  const fillD = () => { const L = (w.depts||{})[$("#gI").value] || []; $("#gD").innerHTML = `<option value="">Choose</option>` + L.map(d => `<option>${esc(d)}</option>`).join("") + ($("#gI").value === "JNNIE" ? `<option value="*">Other</option>` : ""); if (L.length === 1) $("#gD").value = L[0]; $("#gO").hidden = true; };
   fillD(); $("#gI").onchange = fillD; $("#gD").onchange = () => { $("#gO").hidden = $("#gD").value !== "*"; if (!$("#gO").hidden) $("#gO").focus(); };
   $("#gR").onchange = () => $("#gDL").hidden = $("#gR").value === "principal";
   $("#gGo").onclick = async () => { const m = $("#gM"); m.className = "msg"; m.textContent = "Sending…"; $("#gGo").disabled = true;
