@@ -282,9 +282,23 @@ async function show(k) {
 
 /* ---------- faculty ---------- */
 const times = n => `${n} time${n === 1 ? "" : "s"}`;
-const waRow = c => `<div class="task ${c.clicks?"done":""}"><div class="num">${c.clicks?"✓":"2"}</div><div class="what"><b>WhatsApp share</b><span>Shared ${times(c.shares || 0)} · Link opened ${times(c.clicks)}</span>${c.shares && !c.clicks ? `<span>This task is done when someone opens your link.</span>` : ""}</div>${c.clicks?`<span class="chip complete">Done</span>`:c.shares?`<span class="chip submitted">Shared</span>`:`<span class="chip missing">Not yet</span>`}</div>`;
+const waRow = c => `<div class="task ${c.clicks?"done":""}"><div class="num">${c.clicks?"✓":"2"}</div><div class="what"><b>WhatsApp share</b><span>WhatsApp opened ${times(c.shares || 0)} · Link opened by others ${times(c.clicks)}</span>${c.shares && !c.clicks ? `<span>Done when the person who received your link opens it.</span>` : ""}</div>${c.clicks?`<span class="chip complete">Done</span>`:c.shares?`<span class="chip submitted">Waiting</span>`:`<span class="chip missing">Not yet</span>`}</div>`;
 /** Shows new WhatsApp counts without redrawing the page, so nothing the person has typed is lost. */
 function showCounts(x) { document.querySelectorAll(".tcard").forEach(el => { const n = x.counts[el.dataset.id]; if (n) el.querySelector(".wa").innerHTML = waRow(n); }); }
+/** Runs done() once, and only if the person really left this page for WhatsApp and stayed there for 5 seconds. Nobody is asked anything. */
+let waWatch = 0;
+function wentToWhatsApp(done) {
+  clearInterval(waWatch); const began = Date.now(); let left = 0;
+  waWatch = setInterval(() => {
+    const now = Date.now(), away = document.hidden || !document.hasFocus();
+    if (left && now - left >= 5000) { clearInterval(waWatch); done(); }        // also right after a phone wakes this page up again
+    else if (away) left = left || now;
+    else if (left || now - began > 20000) { clearInterval(waWatch); toast("Not counted. WhatsApp was closed too soon."); }
+  }, 500);
+}
+async function countShare(id) {
+  for (let i = 0; i < 2; i++) try { showCounts(await api("share_counts", {creative_id: id})); return; } catch (e) { if (i) toast("The share could not be counted. Please share again."); }
+}
 let countsBusy = false;
 async function refreshCounts() {
   if (countsBusy || AS !== "faculty" || document.hidden || !document.querySelector(".tcard")) return;
@@ -294,6 +308,7 @@ setInterval(refreshCounts, 30000);
 document.addEventListener("visibilitychange", refreshCounts);
 async function facultyHome() {
   const d = await api("faculty_home");
+  try { localStorage.setItem("jnn_own", JSON.stringify({code: d.code, to: Object.fromEntries(d.creatives.map(c => [c.id, c.asset]))})); } catch (e) {}   // the share page skips the owner's own openings
   const pr = d.profile || {}, mine = `<div class="card"><h3>My details</h3><div class="sub">Your code: ${esc(d.code)}</div><div class="row"><input class="ctl" id="myPh" placeholder="Mobile number" value="${esc(pr.phone)}" style="width:190px"><input class="ctl" id="myLi" placeholder="https://www.linkedin.com/in/your-name" value="${esc(pr.linkedin)}" style="flex:1;min-width:220px"><button class="btn ghost" id="mySave">Save</button></div><div class="msg" id="myMsg"></div></div>`;
   const bindMine = () => $("#mySave").onclick = async () => { const m = $("#myMsg"); m.className = "msg"; m.textContent = "Saving…"; try { await api("save_profile", {phone: $("#myPh").value, linkedin: $("#myLi").value}); m.className = "msg okm"; m.textContent = "Saved."; } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
   if (!d.creatives.length) { $("#view").innerHTML = `<div class="card empty">No task yet. New college posts appear here as your tasks.</div>` + mine; bindMine(); return; }
@@ -328,9 +343,7 @@ async function facultyHome() {
   document.querySelectorAll(".tcard").forEach(el => {
     const q = x => el.querySelector(x); let shot = null;
     q(".cp").onclick = () => { navigator.clipboard.writeText(q(".sl").value); toast("Link copied"); };
-    let lastShare = 0;
-    q(".wab").onclick = async () => { if (Date.now() - lastShare < 5000) return; lastShare = Date.now();   // a double click counts once
-      for (let i = 0; i < 2; i++) try { showCounts(await api("share_counts", {creative_id: el.dataset.id})); return; } catch (e) { if (i) toast("The share could not be counted. Please click again."); } };
+    q(".wab").onclick = () => wentToWhatsApp(() => countShare(el.dataset.id));
     if (!q(".send")) return;
     q(".shot").onchange = async e => { const f = e.target.files[0]; if (!f) return; q(".dt").textContent = "Reading the photo…";
       try { const about = await aboutPhoto(f); shot = Object.assign(await shrink(f), about); el.querySelector(".drop").classList.add("has"); q(".dt").textContent = "✓ " + f.name + (about.taken ? `, dated ${about.taken}` : ""); }
@@ -580,7 +593,7 @@ const lines = d => { const F = facBy(); return d.rows.map(x => Object.assign({},
 async function whatsappView() {
   const L = lines(await api("activity")), sum = k => L.reduce((a,x) => a + x[k], 0);
   $("#view").innerHTML = `<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div class="kpi hl"><b>${sum("clicks7")}</b><span>Share-link clicks, 7 days</span></div><div class="kpi"><b>${L.filter(x => x.clicks7).length} / ${L.length}</b><span>Faculty who shared, 7 days</span></div><div class="kpi"><b>${sum("status7")}</b><span>Accepted Status screenshots, 7 days</span></div></div>
-    <div class="card"><h3>WhatsApp sharing</h3><div class="sub">"Shared" is how often the faculty member clicked Share on WhatsApp. "Clicks" is how often someone opened the personal link, and that completes the task. Status is checked from the screenshot.</div>${L.length ? `<div class="scroll"><table><tr><th>Faculty</th><th>Dept</th><th class="n">Shared 7 days</th><th class="n">Clicks 7 days</th><th class="n">Clicks 30 days</th><th class="n">Status 7 days</th><th class="n">Status 30 days</th><th>Latest screenshots</th></tr>${L.map(x => `<tr><td><b>${esc(x.name)}</b><div class="muted small">${esc(x.code)}</div></td><td>${esc(x.dept)}</td><td class="n">${x.shares7 || 0}</td><td class="n">${x.clicks7}</td><td class="n">${x.clicks30}</td><td class="n">${x.status7}</td><td class="n">${x.status30}</td><td class="small">${x.shots.length ? x.shots.slice(0,3).map(s => /^https:/.test(s.url) && AS === "admin" ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.date)} ↗</a> <span class="chip ${esc(s.status)}">${esc(s.status)}</span>` : `${esc(s.date)} <span class="chip ${esc(s.status)}">${esc(s.status)}</span>`).join("<br>") : `<span class="muted">None</span>`}</td></tr>`).join("")}</table></div>` : `<div class="empty">No faculty yet.</div>`}</div>`;
+    <div class="card"><h3>WhatsApp sharing</h3><div class="sub">"WhatsApp opened" is detected by the website when the person goes to WhatsApp from the task. "Clicks" is how often another person opened the personal link, and only that completes the task. Status is checked from the screenshot.</div>${L.length ? `<div class="scroll"><table><tr><th>Faculty</th><th>Dept</th><th class="n">WhatsApp opened 7 days</th><th class="n">Clicks 7 days</th><th class="n">Clicks 30 days</th><th class="n">Status 7 days</th><th class="n">Status 30 days</th><th>Latest screenshots</th></tr>${L.map(x => `<tr><td><b>${esc(x.name)}</b><div class="muted small">${esc(x.code)}</div></td><td>${esc(x.dept)}</td><td class="n">${x.shares7 || 0}</td><td class="n">${x.clicks7}</td><td class="n">${x.clicks30}</td><td class="n">${x.status7}</td><td class="n">${x.status30}</td><td class="small">${x.shots.length ? x.shots.slice(0,3).map(s => /^https:/.test(s.url) && AS === "admin" ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.date)} ↗</a> <span class="chip ${esc(s.status)}">${esc(s.status)}</span>` : `${esc(s.date)} <span class="chip ${esc(s.status)}">${esc(s.status)}</span>`).join("<br>") : `<span class="muted">None</span>`}</td></tr>`).join("")}</table></div>` : `<div class="empty">No faculty yet.</div>`}</div>`;
 }
 const words = s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\b(dr|mr|mrs|ms|prof|er|phd|mba|mtech)\b\.?/g, " ").replace(/[^a-z\s]/g, " ").split(/\s+/).filter(w => w.length > 2);
 /** Finds faculty in a pasted list of names. "sure" = every part of the name is on one line and nobody else fits that line. */
