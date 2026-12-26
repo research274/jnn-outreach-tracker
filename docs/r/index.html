@@ -19,9 +19,14 @@ let v = "";
 try { v = localStorage.getItem("jnn_v") || Math.random().toString(36).slice(2, 12); localStorage.setItem("jnn_v", v); } catch (e) {}
 const url = `${API}?action=click&cr=${encodeURIComponent(q.get("c") || "")}&f=${encodeURIComponent(q.get("f") || "")}&v=${v}`;
 const go = t => location.replace(t || FALLBACK);
+let own = "";
+try { const o = JSON.parse(localStorage.getItem("jnn_own") || "{}"); if (o.code && o.code === String(q.get("f")).toUpperCase()) own = o.to[q.get("c")] || ""; } catch (e) {}
+if (/^https:\/\//.test(own)) go(own);                       // the faculty member's own opening is not counted
+else {
 const timer = setTimeout(() => go(), 9000);            // never keep the visitor waiting
 fetch(url).then(r => r.json()).then(d => { clearTimeout(timer); go(d.target); })
           .catch(() => { clearTimeout(timer); go(); });
+}
 </script>
 </body>
 </html>
