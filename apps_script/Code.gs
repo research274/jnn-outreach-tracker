@@ -60,7 +60,7 @@ const INSTITUTIONS = {
 /** Departments offered at registration, with the letters used in faculty codes. No commas inside a name. */
 const DEPTS = {
   JNNIE: { 'Artificial Intelligence and Data Science': 'ADS', 'Agricultural Engineering': 'AGR', 'Biomedical Engineering': 'BME', 'Computer Science and Engineering': 'CSE', 'CSE (Cybersecurity)': 'CYS', 'Electronics and Communication Engineering': 'ECE', 'Electronics (VLSI Design and Technology)': 'VLSI', 'Robotics and Automation': 'RA', 'MBA': 'MBA', 'Science and Humanities': 'SH' },
-  JNNCAS: { 'Commerce': 'COM', 'Science': 'SCI', 'Mathematics': 'MAT', 'Humanities': 'HUM' },
+  JNNCAS: { 'BCom General': 'BCG', 'BCom Accounts and Finance': 'BCAF', 'BCom Professional Accounting': 'BCPA', 'BSc Computer Science': 'CS', 'BSc Computer Science with AI': 'CSAI', 'BSc Computer Science with Data Science': 'CSDS', 'BSc Psychology': 'PSY', 'BBA': 'BBA', 'BCA': 'BCA' },
   KJNEC: { 'Education': 'EDU' }
 };
 const ROLE_LABEL = { admin: 'Administrator', principal: 'Principal', hod: 'HoD', faculty: 'Faculty' };
@@ -262,11 +262,11 @@ function register_(id, b) {
   if (name.length < 3) throw new Error('enter your full name');
   if (['faculty', 'hod', 'principal'].indexOf(role) < 0) throw new Error('choose your role');
   if (!Object.prototype.hasOwnProperty.call(INSTITUTIONS, String(b.institution))) throw new Error('choose your college');
-  if (role !== 'principal' && dept.replace(/[^a-z]/gi, '').length < 2) throw new Error('enter your department');
+  if (role !== 'principal' && dept.replace(/[^a-z]/gi, '').length < 2) throw new Error('choose your department or branch');
   return locked_(() => {
     const last = lastRegistration_(id.email);
     if (last && last.status === 'pending') throw new Error('Your registration is already waiting for approval.');
-    appendRows_('registrations', [{ timestamp: now_(), email: id.email, name: name, role: role, institution: b.institution, dept: role === 'principal' ? '' : dept_(b.institution, dept),
+    appendRows_('registrations', [{ timestamp: now_(), email: id.email, name: name, role: role, institution: b.institution, dept: role === 'principal' ? '' : role === 'hod' ? list_(dept, true).map(d => dept_(b.institution, d)).join(',') : dept_(b.institution, dept),
       phone: phone_(b.phone), linkedin: profile_(b.linkedin), status: 'pending', decided_by: '' }]);
     return { ok: true };
   });
