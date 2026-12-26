@@ -9,7 +9,7 @@
  * Sheet tabs (row 1 = headers):
  *   faculty    code, name, dept, email, phone, linkedin, hod_email, institution
  *   users      email, name, role (admin | principal | hod), institution, depts
- *   creatives  creative_id, date, title, asset_url, linkedin_post_url
+ *   creatives  creative_id, date, title, asset_url, linkedin_post_url, institution, platform  (one row = one task)
  *   proofs     timestamp, code, creative_id, type, value, status
  *   clicks     timestamp, code, creative_id, visitor
  *   leave      code, date, reason
@@ -27,7 +27,9 @@
  *   API_TOKEN         long random string; also GitHub secret SHEET_API_TOKEN (used by the daily checker)
  *   GOOGLE_CLIENT_ID  OAuth web client ID of the website (Google Cloud > APIs & Services > Credentials)
  *   ALLOWED_DOMAINS   default jnn.edu.in,jnncollege.edu.in,kjnec.in  (only these Google accounts may sign in)
- *   EMAILS_ON         yes / no, set from the website (Emails tab)
+ *   EMAILS_ON         yes / no: task emails and reminders to faculty (Emails tab)
+ *   REPORTS_ON        yes / no: morning report to HoDs, Principals and administrators (Emails tab)
+ *   IG_TOKEN_JNNIE, IG_TOKEN_JNNCAS   optional: official Instagram access tokens; new Instagram posts then become tasks by themselves
  *   ADMIN_EMAILS      e.g. vc@jnn.edu.in,research@jnn.edu.in
  *   PROOF_FOLDER_ID   optional Drive folder for Status screenshots (created automatically if empty)
  *   SITE_URL          e.g. https://research274.github.io/jnn-outreach-tracker/
@@ -104,6 +106,55 @@ function auth_(token) {
 }
 
 /** Checks the Google ID token and works out who the person is and what they may do. */
+/* ------------------------------------------------------------------ old and repeated proofs */
+
+function nice_(d) { return Utilities.formatDate(new Date(String(d).slice(0, 10) + 'T12:00:00+05:30'), TZ, 'd MMM yyyy'); }
+/** How many of the 256 "look" bits differ between two pictures (0 = the same picture). */
+function lookGap_(a, b) {
+  if (!/^[0-9a-f]{64}$/.test(a || '') || !/^[0-9a-f]{64}$/.test(b || '')) return 256;
+  let n = 0; for (let i = 0; i < 64; i++) { let x = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (x) { n += x & 1; x >>= 1; } }
+  return n;
+}
+/**
+ * WhatsApp Status screenshot. Flagged at once when it is
+ *  - the same file, or the same picture, this person already sent for another task (repeated)
+ *  - the same file another person already sent
+ *  - taken before the day of the task (old)
+ * s.sha = fingerprint of the original file, s.look = fingerprint of the picture, s.taken / s.how = date read from the photo.
+ */
+function checkPhoto_(code, cr, s, bytes, all) {
+  const hex = b => b.map(x => ('0' + (x & 255).toString(16)).slice(-2)).join('');
+  const hash = /^[0-9a-f]{64}$/.test(s.sha || '') ? s.sha : hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes));
+  const look = /^[0-9a-f]{64}$/.test(s.look || '') ? s.look : '', on = /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(s.taken || '') ? s.taken : '';
+  const out = (bad, text) => ({ bad: bad, text: text, hash: hash, look: look, on: on });
+  const before = all.filter(p => p.type === 'wa_status'), mine = before.filter(p => p.code === code), others = before.filter(p => p.code !== code);
+  const titles = {}; readTab_('creatives').forEach(c => titles[c.creative_id] = c.title);
+  const again = mine.find(p => p.file_hash === hash);
+  if (again && again.creative_id === cr.creative_id && again.status !== 'rejected' && again.status !== 'flagged') throw new Error('You already sent this screenshot for this task.');
+  if (again) return out(true, 'Repeated photo. You already sent this same photo on ' + nice_(again.timestamp) + ' for "' + (titles[again.creative_id] || again.creative_id) + '".');
+  if (others.some(p => p.file_hash === hash)) return out(true, 'Repeated photo. The same photo was already sent from another account on ' + nice_(others.find(p => p.file_hash === hash).timestamp) + '.');
+  const alike = mine.find(p => p.creative_id !== cr.creative_id && lookGap_(p.look, look) <= 8);
+  if (alike) return out(true, 'Repeated photo. It looks the same as the photo you sent on ' + nice_(alike.timestamp) + ' for "' + (titles[alike.creative_id] || alike.creative_id) + '".');
+  if (on && on.slice(0, 10) < cr.date) return out(true, 'Old photo. It is dated ' + nice_(on) + ', but this task is of ' + nice_(cr.date) + '.');
+  if (on && on.slice(0, 10) > day_(1)) return out(false, 'Please check: the photo carries a future date (' + nice_(on) + ').');
+  const twin = others.find(p => p.creative_id === cr.creative_id && lookGap_(p.look, look) <= 3);
+  if (twin) return out(false, 'Please check: looks almost the same as the screenshot sent by ' + twin.code + '.');
+  if (!on || s.how === 'file') return out(false, 'Please check the date: the photo does not carry the date it was taken.');
+  return out(false, '');
+}
+/** LinkedIn numbers its posts by time, so the day a post was made can be read from its link. */
+function linkDay_(url) { const m = String(url).match(/(?:activity|share|ugcPost)(?::|-|%3A)(\d{18,20})/i); return m ? Utilities.formatDate(new Date(Math.floor(Number(m[1]) / 4194304)), TZ, 'yyyy-MM-dd') : ''; }
+function checkLink_(code, cr, url, all) {
+  const on = linkDay_(url), key = postKey_(url), out = (bad, text) => ({ bad: bad, text: text, on: on });
+  if (cr.linkedin_post_url && key === postKey_(cr.linkedin_post_url)) return out(false, 'Please check: this is the college\'s own post, so look for the comment.');
+  const used = all.find(p => p.type === 'linkedin' && p.status !== 'rejected' && /^https:/.test(p.value) && postKey_(p.value) === key && !(p.code === code && p.creative_id === cr.creative_id && p.status === 'flagged'));
+  if (used && used.code === code && used.creative_id === cr.creative_id) throw new Error('You already sent this link for this task.');
+  if (used) return out(true, 'Repeated link. This LinkedIn post was already sent on ' + nice_(used.timestamp) + (used.code === code ? '.' : ' from another account.'));
+  const dayBefore = Utilities.formatDate(new Date(new Date(cr.date + 'T12:00:00+05:30').getTime() - 864e5), TZ, 'yyyy-MM-dd');
+  if (on && on < dayBefore) return out(true, 'Old post. This LinkedIn post was made on ' + nice_(on) + ', but this task is of ' + nice_(cr.date) + '.');
+  return out(false, on ? '' : 'Please check the date: the link does not show when the post was made.');
+}
+
 function identity_(idToken) {
   if (!idToken) throw new Error('please sign in');
   const cache = CacheService.getScriptCache();
@@ -153,6 +204,17 @@ function roleOf_(me, wanted) {
   return r;
 }
 
+/** Several tasks a day, one line per person: complete only when every task is complete. */
+function perPerson_(rows) {
+  const by = {};
+  rows.forEach(x => (by[x.code] = by[x.code] || []).push(x));
+  return Object.keys(by).map(k => {
+    const a = by[k], n = v => a.filter(x => x.result === v).length, miss = {};
+    a.forEach(x => String(x.missing).split(' ').filter(Boolean).forEach(m => miss[m] = 1));
+    return { code: k, tasks: a.length, done: n('complete'), clicks: a.reduce((t, x) => t + Number(x.clicks), 0), missing: Object.keys(miss).join(' '),
+      result: n('exempt') === a.length ? 'exempt' : n('complete') === a.length ? 'complete' : n('nothing_done') === a.length ? 'nothing_done' : Object.keys(miss).length ? 'partial' : 'pending_check' };
+  });
+}
 function canSeeFaculty_(r, f) {
   if (r.role === 'admin') return true;
   if (r.role === 'principal') return (f.institution || '') === r.institution;
@@ -253,6 +315,73 @@ function feed_() {
   const added = readTab_('posts').filter(x => x.date >= since).map(x => ({ institution: x.institution, platform: x.platform, url: x.url, caption: x.caption, date: x.date }));
   return added.concat(videos).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 60);
 }
+/** The same post must become a task only once, however its link is written. */
+function postKey_(u) {
+  u = String(u);
+  const m = u.match(/instagram\.com\/(?:[\w.]+\/)?(?:p|reel|tv)\/([\w-]+)/i) || u.match(/(?:[?&]v=|youtu\.be\/|\/shorts\/)([\w-]{6,20})/) || u.match(/(?:activity|share|ugcPost)[:-](\d{15,20})/) || u.match(/\/status\/(\d+)/);
+  return m ? m[1] : u.replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase();
+}
+/** Which tasks a faculty member gets. K.J.N has no page of its own yet, so its staff share the Engineering posts. */
+function taskFor_(c, inst) { return !c.institution || c.institution === 'ALL' || c.institution === inst || (inst === 'KJNEC' && c.institution === 'JNNIE'); }
+
+/** Turns college posts into today's tasks. Returns the new ones. */
+function makeTasks_(items) {
+  if (!items.length) return [];
+  const have = readTab_('creatives'), keys = {}, ids = {}, day = day_(0), out = [];
+  have.forEach(c => { keys[postKey_(c.asset_url)] = 1; ids[c.creative_id] = 1; });
+  items.forEach(x => {
+    const k = postKey_(x.url);
+    if (keys[k]) return;
+    keys[k] = 1;
+    const p = { instagram: 'ig', youtube: 'yt', linkedin: 'li', x: 'x', facebook: 'fb' }[x.platform] || 'post';
+    let n = 1, id; do { id = p + day.slice(5).replace('-', '') + '-' + n++; } while (ids[id]);
+    ids[id] = 1;
+    const emb = String(x.url).match(/linkedin\.com\/embed\/feed\/update\/(urn:li:\w+:\d+)/), url = emb ? 'https://www.linkedin.com/feed/update/' + emb[1] + '/' : x.url;
+    const label = { instagram: 'Instagram', youtube: 'YouTube', linkedin: 'LinkedIn', x: 'X', facebook: 'Facebook' }[x.platform];
+    out.push({ creative_id: id, date: day, title: String(x.caption || '').split('\n')[0].trim().slice(0, 120) || 'New ' + label + ' post', asset_url: url, linkedin_post_url: x.platform === 'linkedin' ? url : '', institution: x.institution, platform: x.platform });
+  });
+  appendRows_('creatives', out);
+  return out;
+}
+
+/** Newest posts of the colleges' own Instagram accounts through Instagram's official service. Works once their access tokens are saved. */
+function instagram_() {
+  const out = [];
+  PAGES.forEach(p => {
+    const key = 'IG_TOKEN_' + p.institution, tok = props.getProperty(key);
+    if (!tok) return;
+    try {
+      const r = UrlFetchApp.fetch('https://graph.instagram.com/me/media?limit=10&fields=caption,permalink,timestamp&access_token=' + encodeURIComponent(tok), { muteHttpExceptions: true });
+      if (r.getResponseCode() !== 200) return;
+      (JSON.parse(r.getContentText()).data || []).forEach(m => out.push({ institution: p.institution, platform: 'instagram', url: m.permalink, caption: m.caption || '', date: Utilities.formatDate(new Date(String(m.timestamp).replace(/\+0000$/, 'Z')), TZ, 'yyyy-MM-dd') }));
+      const mark = 'IG_RENEWED_' + p.institution, last = props.getProperty(mark);
+      if (!last || last < day_(-30)) {          // tokens last 60 days: renew every 30
+        const q = UrlFetchApp.fetch('https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=' + encodeURIComponent(tok), { muteHttpExceptions: true });
+        if (q.getResponseCode() === 200) { props.setProperty(key, JSON.parse(q.getContentText()).access_token); props.setProperty(mark, day_(0)); }
+      }
+    } catch (e) { /* the other sources still work */ }
+  });
+  return out;
+}
+
+/** Every hour: new posts found by the website itself become tasks, and faculty are told at once (after the 10 am email has gone). */
+function jobSync() {
+  const since = day_(-2), found = feed_().filter(x => x.platform === 'youtube').concat(instagram_()).filter(x => x.date >= since);
+  tellNew_(locked_(() => makeTasks_(found)));
+}
+/** On a day with no post found by 10 am, faculty still get one task per college: share the newest Instagram post. */
+function fallback_() {
+  const today = todays_(), day = day_(0);
+  appendRows_('creatives', PAGES.filter(p => !today.some(c => !c.institution || c.institution === 'ALL' || c.institution === p.institution)).map(p => ({
+    creative_id: 'day' + day.slice(5).replace('-', '') + '-' + p.institution.toLowerCase(), date: day, title: 'Share the newest post on our Instagram page', asset_url: p.instagram, linkedin_post_url: '', institution: p.institution, platform: 'instagram' })));
+}
+function tellNew_(tasks) {
+  if (!tasks.length || !emailsOn_() || props.getProperty('DIGEST_DAY') !== day_(0)) return 0;
+  let n = 0;
+  people_().filter(p => p.code).forEach(p => { const mine = tasks.filter(c => taskFor_(c, p.institution)); if (mine.length) { const m = digest_(p, [], mine); send_(p.email, 'New task: ' + mine[0].title.slice(0, 80), m.html); n++; } });
+  return n;
+}
+
 function pages_() {
   return PAGES.map(p => ({ institution: p.institution, instagram: p.instagram, linkedin: p.linkedin || props.getProperty('PAGES_' + p.institution + '_LINKEDIN') || '', x: p.x, youtube: 'https://www.youtube.com/channel/' + p.youtube }));
 }
@@ -279,7 +408,7 @@ const OPS = {
 
   add_posts: (me, b) => {
     requireAdmin_(me);
-    if (!Object.prototype.hasOwnProperty.call(INSTITUTIONS, String(b.institution))) throw new Error('choose the college');
+    if (b.institution !== 'ALL' && !Object.prototype.hasOwnProperty.call(INSTITUTIONS, String(b.institution))) throw new Error('choose the college');
     const have = {}; readTab_('posts').forEach(x => have[x.url] = 1);
     const rows = [], bad = [];
     (String(b.links || '').replace(/&amp;/g, '&').match(/https?:\/\/[^\s"'<>]+/g) || []).slice(0, 30).forEach(u => {
@@ -288,7 +417,8 @@ const OPS = {
     });
     if (!rows.length) throw new Error(bad.length ? 'these are not links from the college pages: ' + bad.slice(0, 2).join(' ') : 'nothing new to add');
     appendRows_('posts', rows);
-    return { ok: true, added: rows.length, skipped: bad.length };
+    const tasks = locked_(() => makeTasks_(rows));
+    return { ok: true, added: rows.length, skipped: bad.length, tasks: tasks.length, mailed: tellNew_(tasks) };
   },
 
   /** Admin approves or declines registrations. */
@@ -372,8 +502,8 @@ const OPS = {
   },
 
   /** Emails: settings, a test to yourself, and the on/off switch. */
-  email_info: (me) => { requireAdmin_(me); return { on: props.getProperty('EMAILS_ON') === 'yes', recipients: people_().length, left: MailApp.getRemainingDailyQuota(), timers: ScriptApp.getProjectTriggers().filter(t => /^job/.test(t.getHandlerFunction())).length }; },
-  email_switch: (me, b) => { requireAdmin_(me); props.setProperty('EMAILS_ON', b.on === true ? 'yes' : 'no'); return { ok: true, on: b.on === true }; },
+  email_info: (me) => { requireAdmin_(me); return { on: emailsOn_(), reports: props.getProperty('REPORTS_ON') === 'yes', recipients: people_().filter(p => p.code).length, left: MailApp.getRemainingDailyQuota(), timers: ScriptApp.getProjectTriggers().filter(t => /^job/.test(t.getHandlerFunction())).length }; },
+  email_switch: (me, b) => { requireAdmin_(me); props.setProperty(b.what === 'reports' ? 'REPORTS_ON' : 'EMAILS_ON', b.on === true ? 'yes' : 'no'); return { ok: true, on: b.on === true }; },
   email_test: (me) => { requireAdmin_(me); const m = digest_({ name: me.name, email: me.email, code: '' }, feedNew_(), todays_()); send_(me.email, '[TEST] ' + m.subject, m.html); return { ok: true }; },
 
   me: (me) => ({ me: me, institutions: INSTITUTIONS }),
@@ -384,21 +514,22 @@ const OPS = {
     if (!r) throw new Error('not registered as faculty');
     const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
     const since = Utilities.formatDate(new Date(Date.now() - 13 * 864e5), TZ, 'yyyy-MM-dd');
-    const creatives = readTab_('creatives').filter(c => c.date >= since && c.date <= today).sort((a, b) => (a.date < b.date ? 1 : -1));
+    const mineRow = readTab_('faculty').find(f => f.code === r.code) || {};
+    const creatives = readTab_('creatives').filter(c => c.date >= since && c.date <= today && taskFor_(c, mineRow.institution)).sort((a, b) => (a.date < b.date ? 1 : -1));
     const proofs = readTab_('proofs').filter(p => p.code === r.code);
     const clicks = readTab_('clicks').filter(c => c.code === r.code);
     const site = props.getProperty('SITE_URL') || SITE;
-    const mineRow = readTab_('faculty').find(f => f.code === r.code) || {};
     return {
-      code: r.code, profile: { phone: mineRow.phone || '', linkedin: mineRow.linkedin || '' },
+      code: r.code, today: today, profile: { phone: mineRow.phone || '', linkedin: mineRow.linkedin || '' },
       creatives: creatives.map(c => {
         const mine = proofs.filter(p => p.creative_id === c.creative_id);
-        const last = t => { const x = mine.filter(p => p.type === t).pop(); return x ? x.status : ''; };
+        const row = t => mine.filter(p => p.type === t).pop() || {};
+        const last = t => row(t).status || '', info = t => ({ sent: String(row(t).timestamp || '').slice(0, 16).replace('T', ' '), taken: row(t).taken_on || '', flag: row(t).status === 'flagged' || row(t).status === 'rejected' ? row(t).flag || '' : '' });
         return {
           id: c.creative_id, date: c.date, title: c.title, asset: c.asset_url, linkedin_post: c.linkedin_post_url,
           share_link: site + 'r/?c=' + encodeURIComponent(c.creative_id) + '&f=' + encodeURIComponent(r.code),
           clicks: clicks.filter(k => k.creative_id === c.creative_id).length,
-          linkedin: last('linkedin'), wa_status: last('wa_status')
+          platform: c.platform || '', linkedin: last('linkedin'), wa_status: last('wa_status'), li_info: info('linkedin'), st_info: info('wa_status')
         };
       })
     };
@@ -409,26 +540,27 @@ const OPS = {
     const r = me.roles.find(x => x.role === 'faculty');
     if (!r) throw new Error('not registered as faculty');
     const cid = String(b.creative_id || '');
-    if (!readTab_('creatives').some(c => c.creative_id === cid)) throw new Error('unknown creative');
-    const ts = now_();
-    const rows = [];
+    const cr = readTab_('creatives').find(c => c.creative_id === cid);
+    if (!cr) throw new Error('unknown task');
+    const ts = now_(), rows = [], all = readTab_('proofs');
     if (b.linkedin_url) {
       const url = String(b.linkedin_url).trim();
-      const valid = /^https:\/\/(www\.)?linkedin\.com\/(feed\/update|posts|in\/[^/]+\/recent-activity)\//.test(url) || /^https:\/\/(www\.)?linkedin\.com\/feed\/update\//.test(url);
-      const reused = readTab_('proofs').some(p => p.value === url);
-      rows.push({ timestamp: ts, code: r.code, creative_id: cid, type: 'linkedin', value: url, status: valid && !reused ? 'submitted' : 'rejected' });
+      if (!/^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/(feed\/update|posts|in\/[^/]+\/recent-activity)\/\S+/.test(url)) throw new Error('that is not a link to a LinkedIn post. Open your post, click the three dots, then Copy link to post');
+      const c = checkLink_(r.code, cr, url, all);
+      rows.push({ timestamp: ts, code: r.code, creative_id: cid, type: 'linkedin', value: url, status: c.bad ? 'flagged' : 'submitted', taken_on: c.on, flag: c.text });
     }
     if (b.screenshot && b.screenshot.data) {
       const s = b.screenshot;
       if (!/^image\/(png|jpe?g|webp)$/.test(s.mime || '')) throw new Error('screenshot must be an image');
       const bytes = Utilities.base64Decode(s.data);
       if (bytes.length > 6 * 1024 * 1024) throw new Error('screenshot too large (max 6 MB)');
+      const c = checkPhoto_(r.code, cr, s, bytes, all);
       const file = proofFolder_().createFile(Utilities.newBlob(bytes, s.mime, r.code + '_' + cid + '_' + ts.slice(0, 16).replace(/[:T]/g, '-') + '.' + s.mime.split('/')[1]));
-      rows.push({ timestamp: ts, code: r.code, creative_id: cid, type: 'wa_status', value: file.getUrl(), status: 'submitted' });
+      rows.push({ timestamp: ts, code: r.code, creative_id: cid, type: 'wa_status', value: file.getUrl(), status: c.bad ? 'flagged' : 'submitted', file_hash: c.hash, look: c.look, taken_on: c.on, flag: c.text });
     }
     if (!rows.length) throw new Error('add your LinkedIn link or a Status screenshot');
     appendRows_('proofs', rows);
-    return { ok: true, statuses: rows.map(x => ({ type: x.type, status: x.status })) };
+    return { ok: true, statuses: rows.map(x => ({ type: x.type, status: x.status, flag: x.status === 'flagged' ? x.flag : '' })) };
   },
 
   /** Dashboard for admin, principal or HoD: latest check, faculty, LinkedIn links, actions. */
@@ -455,11 +587,11 @@ const OPS = {
     const out = {
       as: r.role, scope: { institution: r.institution, depts: r.depts }, date: date || '', slot: slot, dates: dates.slice(-30), trend: trend,
       faculty: fac.map(f => ({ code: f.code, name: f.name, dept: f.dept, institution: f.institution, linkedin: f.linkedin, email: f.email, phone: f.phone })),
-      rows: latest.map(x => ({ code: x.code, result: x.result, missing: x.missing, clicks: Number(x.clicks) })),
+      rows: perPerson_(latest),
       actions: actions
     };
     if (r.role === 'admin') {
-      out.pending = readTab_('proofs').map(p => Object.assign({ row: p._row }, p)).filter(p => p.status === 'submitted').slice(-200);
+      out.pending = readTab_('proofs').map(p => Object.assign({ row: p._row }, p)).filter(p => p.status === 'submitted' || p.status === 'flagged').slice(-300);
       out.creatives = readTab_('creatives').sort((x, y) => (x.date < y.date ? 1 : -1)).slice(0, 30);
       out.users = readTab_('users').map(u => ({ email: u.email, name: u.name, role: u.role, institution: u.institution, depts: u.depts }));
     }
@@ -496,7 +628,7 @@ const OPS = {
     if (!(row >= 2 && row <= sh.getLastRow())) throw new Error('proof not found');
     const status = String(b.status);
     if (['verified', 'accepted', 'rejected'].indexOf(status) < 0) throw new Error('bad status');
-    if (sh.getRange(row, head.indexOf('status') + 1).getDisplayValue() !== 'submitted') throw new Error('already checked by someone else, please refresh');
+    if (['submitted', 'flagged'].indexOf(sh.getRange(row, head.indexOf('status') + 1).getDisplayValue()) < 0) throw new Error('already checked by someone else, please refresh');
     sh.getRange(row, head.indexOf('status') + 1).setValue(status);
     return { ok: true };
   },
@@ -509,8 +641,8 @@ const OPS = {
     if (readTab_('creatives').some(c => c.creative_id === id)) throw new Error('that creative ID is already used');
     const date = String(b.date || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('date must be YYYY-MM-DD');
-    appendRows_('creatives', [{ creative_id: id, date: date, title: String(b.title || '').slice(0, 120), asset_url: String(b.asset || ''), linkedin_post_url: String(b.linkedin || '') }]);
-    return { ok: true };
+    appendRows_('creatives', [{ creative_id: id, date: date, title: String(b.title || '').slice(0, 120), asset_url: String(b.asset || ''), linkedin_post_url: String(b.linkedin || ''), institution: String(b.institution || 'ALL'), platform: '' }]);
+    return { ok: true, mailed: date === day_(0) ? tellNew_(todays_().filter(c => c.creative_id === id)) : 0 };
   },
 
   /** Admin adds or updates a principal / HoD / admin account. */
@@ -569,7 +701,7 @@ function onProofSubmit(e) {
     rows.push({ timestamp: now_(), code, creative_id: creative, type: 'linkedin', value: url, status: valid && !reused ? 'submitted' : 'rejected' });
   }
   if (pick('WhatsApp Status screenshot')) {
-    rows.push({ timestamp: now_(), code, creative_id: creative, type: 'wa_status', value: pick('WhatsApp Status screenshot'), status: 'submitted' });
+    rows.push({ timestamp: now_(), code, creative_id: creative, type: 'wa_status', value: pick('WhatsApp Status screenshot'), status: 'flagged', flag: 'Sent through the old Google Form, so the photo was not checked for date or repeats.' });
   }
   appendRows_('proofs', rows);
 }
@@ -606,9 +738,14 @@ function readTab_(tab) {
   }).filter(Boolean);
 }
 
+const EXTRA = { creatives: ['institution', 'platform'], proofs: ['file_hash', 'look', 'taken_on', 'flag'] };
 function appendRows_(tab, rows) {
   if (!rows.length) return;
   const sh = sheet_(tab);
+  if (EXTRA[tab]) {
+    const h0 = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0], add = EXTRA[tab].filter(c => h0.indexOf(c) < 0);
+    if (add.length) sh.getRange(1, h0.length + 1, 1, add.length).setValues([add]);
+  }
   const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
   const data = rows.map(o => head.map(h => (o[h] === undefined ? '' : safe_(o[h]))));
   if (sh.getMaxRows() - sh.getLastRow() < data.length) sh.insertRowsAfter(sh.getMaxRows(), data.length + 500);
@@ -626,7 +763,16 @@ function json_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)
 
 /** Timers call these. They always save the results; emails go out only while EMAILS_ON is yes. */
 function jobMorning() { if (working_()) runCheck_('morning', lastWorkingDay_()); }
-function jobFeed() { if (working_() && emailsOn_()) { const f = feedNew_(), c = todays_(); if (f.length || c.length) people_().forEach(p => { const m = digest_(p, f, c); send_(p.email, m.subject, m.html); }); } }
+function jobFeed() {
+  if (!working_()) return;
+  const day = day_(0);
+  if (props.getProperty('DIGEST_DAY') === day) return;            // never twice a day
+  jobSync(); fallback_();
+  props.setProperty('DIGEST_DAY', day);
+  if (!emailsOn_()) return;
+  const c = todays_();
+  people_().filter(p => p.code).forEach(p => { const mine = c.filter(x => taskFor_(x, p.institution)); if (mine.length) { const m = digest_(p, [], mine); send_(p.email, m.subject, m.html); } });
+}
 function job5pm() { if (working_()) runCheck_('5pm', day_(0)); }
 function job8pm() { if (working_()) runCheck_('8pm', day_(0)); }
 function emailsOn_() { return props.getProperty('EMAILS_ON') === 'yes'; }
@@ -636,7 +782,7 @@ function real_(email) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && !/@ex
 
 function people_() {
   const seen = {}, out = [];
-  readTab_('faculty').forEach(f => { const e = String(f.email).toLowerCase(); if (real_(e) && !seen[e]) { seen[e] = 1; out.push({ email: e, name: f.name, code: f.code }); } });
+  readTab_('faculty').forEach(f => { const e = String(f.email).toLowerCase(); if (real_(e) && !seen[e]) { seen[e] = 1; out.push({ email: e, name: f.name, code: f.code, institution: f.institution }); } });
   readTab_('users').map(u => ({ email: String(u.email).toLowerCase(), name: u.name, code: '' })).concat(list_(props.getProperty('ADMIN_EMAILS') || 'vc@jnn.edu.in,research@jnn.edu.in').map(e => ({ email: e, name: '', code: '' })))
     .forEach(p => { if (real_(p.email) && !seen[p.email]) { seen[p.email] = 1; out.push(p); } });
   return out;
@@ -653,13 +799,13 @@ function mail_(name, inner) {
 function digest_(p, items, creatives) {
   const label = { instagram: 'Instagram', linkedin: 'LinkedIn', x: 'X', youtube: 'YouTube', facebook: 'Facebook' };
   let s = '';
-  if (creatives.length) s += '<h3>To share today</h3><ul>' + creatives.map(c => '<li><a href="' + h_(p.code ? link_(c.creative_id, p.code) : c.asset_url) + '">' + h_(c.title) + '</a>' + (p.code ? ' (your personal share link)' : '') + (c.linkedin_post_url ? '<br><a href="' + h_(c.linkedin_post_url) + '">College LinkedIn post</a>' : '') + '</li>').join('') + '</ul>';
-  PAGES.forEach(pg => {
+  if (creatives.length) s += '<p>For each post below: repost or comment on LinkedIn, share your link on WhatsApp, and put it on your WhatsApp Status. Then send your proof on the website. Please use a fresh screenshot; old or repeated photos are flagged.</p><h3>Today\'s tasks</h3><ul>' + creatives.map(c => '<li><a href="' + h_(p.code ? link_(c.creative_id, p.code) : c.asset_url) + '">' + h_(c.title) + '</a>' + (p.code ? ' (your personal share link)' : '') + (c.linkedin_post_url ? '<br><a href="' + h_(c.linkedin_post_url) + '">College LinkedIn post</a>' : '') + '</li>').join('') + '</ul>';
+  PAGES.filter(pg => !p.code || taskFor_(pg, p.institution)).forEach(pg => {
     const mine = items.filter(x => x.institution === pg.institution).slice(0, 8), full = pages_().find(x => x.institution === pg.institution);
     s += '<h3>' + h_(INSTITUTIONS[pg.institution]) + '</h3>' + (mine.length ? '<ul>' + mine.map(x => '<li>' + label[x.platform] + ': <a href="' + h_(x.url) + '">' + h_(x.caption || 'New post') + '</a></li>').join('') + '</ul>' : '') +
       '<p>See today\'s posts: ' + ['instagram', 'linkedin', 'x', 'youtube'].filter(k => full[k]).map(k => '<a href="' + full[k] + '">' + label[k] + '</a>').join(' &middot; ') + '</p>';
   });
-  return { subject: 'J.N.N posts to share, ' + Utilities.formatDate(new Date(), TZ, 'd MMM yyyy'), html: mail_(p.name, s) };
+  return { subject: 'Today\'s tasks: ' + creatives.length + (creatives.length === 1 ? ' post' : ' posts') + ' to share, ' + Utilities.formatDate(new Date(), TZ, 'd MMM yyyy'), html: mail_(p.name, s) };
 }
 function send_(to, subject, html) {
   let via = 'email';
@@ -684,6 +830,7 @@ function evaluate_(day) {
   });
   const fac = readTab_('faculty');
   creatives.forEach(c => fac.forEach(f => {
+    if (!taskFor_(c, f.institution)) return;
     const k = f.code + '|' + c.creative_id, n = clicks[k] || 0;
     const st = { linkedin: proof[k + '|linkedin'], wa_share: n ? 'verified' : '', wa_status: proof[k + '|wa_status'] }, t = Object.keys(st);
     const ok = x => x === 'verified' || x === 'accepted', missing = t.filter(x => !ok(st[x]) && st[x] !== 'submitted');
@@ -698,7 +845,7 @@ function runCheck_(slot, day) {
   const res = evaluate_(day);
   if (!res.length) return 0;
   appendRows_('status', res.map(x => ({ date: day, slot: slot, code: x.f.code, creative_id: x.c.creative_id, result: x.result, missing: x.missing.join(' '), clicks: x.clicks })));
-  if (!emailsOn_()) return res.length;
+  if (slot === 'morning' ? props.getProperty('REPORTS_ON') !== 'yes' : !emailsOn_()) return res.length;
   if (slot !== 'morning') {
     const by = {}; res.filter(x => x.missing.length && real_(x.f.email)).forEach(x => (by[x.f.code] = by[x.f.code] || []).push(x));
     Object.keys(by).forEach(k => { const f = by[k][0].f;
@@ -720,4 +867,6 @@ function setup() {
   UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=x', { muteHttpExceptions: true });
   ScriptApp.getProjectTriggers().forEach(t => { if (/^job/.test(t.getHandlerFunction())) ScriptApp.deleteTrigger(t); });
   [['jobMorning', 8, 0], ['jobFeed', 10, 0], ['job5pm', 17, 0], ['job8pm', 20, 0]].forEach(j => ScriptApp.newTrigger(j[0]).timeBased().inTimezone(TZ).everyDays(1).atHour(j[1]).nearMinute(j[2] + 15).create());
+  ScriptApp.newTrigger('jobSync').timeBased().everyHours(1).create();
+  if (props.getProperty('EMAILS_ON') === null) props.setProperty('EMAILS_ON', 'yes');   // task emails to faculty; switch off in the Emails tab
 }
