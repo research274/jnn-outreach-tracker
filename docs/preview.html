@@ -87,7 +87,7 @@ td.n,th.n{text-align:right}
 .spark{width:100%;height:70px}
 .loading{display:flex;align-items:center;gap:10px;color:var(--muted);padding:40px;justify-content:center}
 .spin{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:s 0.8s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
-.warn{background:#FDECEC;border:1px solid #E3A3A3;color:#7E1020;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px}.chip.flagged{background:#FBD9D9;color:#8E1020}
+.btn.li-btn{background:#0A5CA8;color:#fff}.warn{background:#FDECEC;border:1px solid #E3A3A3;color:#7E1020;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px}.chip.flagged{background:#FBD9D9;color:#8E1020}
 .proof{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}.pfx{display:inline-block;color:#fff;border-radius:6px;padding:2px 8px;font-weight:700;background:#5D6675}.pfx.instagram{background:#A8326E}.pfx.youtube{background:#B3121D}.pfx.linkedin{background:#0A5CA8}.pfx.x{background:#14171A}
 .idle{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:14px 18px;border-radius:12px;display:flex;gap:14px;align-items:center;z-index:60;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:calc(100vw - 30px)}
 .reg{max-width:640px;margin:26px auto}.reg label{display:block;margin-bottom:14px;font-weight:600;font-size:14px}.reg .ctl{width:100%;margin-top:5px;font-weight:400}.reg .two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
@@ -146,11 +146,11 @@ footer{color:var(--muted);font-size:13px;padding:30px 0;text-align:center}
   </div></div>
   <section class="section"><div class="wrap">
     <h2>How it works</h2>
-    <p class="lead">Three tasks a day for each faculty member, checked at 5 pm, 8 pm and 8 am.</p>
+    <p class="lead">Three tasks a day for each faculty member, finished by 7:30 pm.</p>
     <div class="grid3">
       <div class="feature"><div class="ic">1</div><h4>Share the day's creative</h4><p>Faculty open the creative, repost it on LinkedIn, share their personal link on WhatsApp and put it on their Status.</p></div>
       <div class="feature"><div class="ic">2</div><h4>Send proof in one screen</h4><p>Paste the LinkedIn link and upload the Status screenshot. WhatsApp shares are counted automatically from link clicks.</p></div>
-      <div class="feature"><div class="ic">3</div><h4>Follow up where needed</h4><p>Reminders go out at 5 pm and 8 pm. HoDs record follow-ups, Principals see HoD actions, the management sees everything.</p></div>
+      <div class="feature"><div class="ic">3</div><h4>Follow up where needed</h4><p>HoDs get their open names at 5 pm. Principals and the management get the result after 7:30 pm.</p></div>
     </div>
   </div></section>
   <section class="section" style="padding-top:0"><div class="wrap"><h2>Latest from our colleges</h2><p class="lead">Instagram, YouTube, LinkedIn and X pages of J.N.N Institute of Engineering and J.N.N College of Arts and Science.</p><div class="feeds" id="landFeeds"></div></div></section>
@@ -289,26 +289,27 @@ async function facultyHome() {
   const lab = {submitted:"Waiting for PR desk",verified:"Verified",accepted:"Accepted",rejected:"Not accepted",flagged:"Flagged"};
   const chip = s => s ? `<span class="chip ${esc(s)}">${esc(lab[s] || s)}</span>` : `<span class="chip missing">Not yet</span>`;
   const ok = s => s && s !== "rejected" && s !== "flagged", whole = c => ok(c.linkedin) && c.clicks && ok(c.wa_status);
-  const newest = d.creatives[0].date, picked = d.creatives.filter(c => c.id === facultyHome.pick), top = d.creatives.filter(c => c.date === newest && !picked.includes(c)), list = picked.concat(top), left = top.concat(picked).filter(c => !whole(c)).length;
-  const note = (x, st) => (x && x.flag ? `<div class="warn" role="alert"><b>⚠ ${esc(x.flag.split(". ")[0])}.</b> ${esc(x.flag.split(". ").slice(1).join(". "))} ${st === "wa_status" ? "Please put today's post on your Status and send a new screenshot." : "Please send the link of a new post."}</div>` : "") + (x && x.sent ? `<div class="muted small">Sent on ${esc(x.sent)}${x.taken ? ` · ${st === "wa_status" ? "photo" : "post"} dated ${esc(x.taken)}` : ""}</div>` : "");
+  const newest = d.creatives[0].date, picked = d.creatives.filter(c => c.id === facultyHome.pick), live = d.creatives.filter(c => c.date >= d.today), top = (live.length ? live : d.creatives.filter(c => c.date === newest)).filter(c => !picked.includes(c)).sort((a,b) => a.date < b.date ? -1 : 1), list = picked.concat(top), left = top.concat(picked).filter(c => !whole(c)).length;
+  const note = (x, st) => (x && x.flag ? `<div class="warn" role="alert"><b>⚠ ${esc(x.flag.split(". ")[0])}.</b> ${esc(x.flag.split(". ").slice(1).join(". "))} ${st === "wa_status" ? "Please put today's post on your Status and send a new screenshot." : "Please send the link of a new post."}</div>` : "") + (x && x.sent ? `<div class="muted small">Sent on ${esc(x.sent)}${x.taken ? ` · ${st === "wa_status" ? "photo" : "post"} dated ${esc(x.taken)}` : ""}${x.late ? ` · <b>after the 7:30 pm deadline</b>` : ""}</div>` : "");
   const card = c => { const dl = ok(c.linkedin), ds = ok(c.wa_status), wa = encodeURIComponent(`${c.title}\n${c.share_link}`);
     return `<div class="card tcard" data-id="${esc(c.id)}"><div class="cr"><div>
-      <div class="muted small">${c.platform ? `<span class="pfx ${esc(c.platform)}">${esc(PF[c.platform] || c.platform)}</span> ` : ""}Task of ${esc(c.date)}</div>
+      <div class="muted small">${c.platform ? `<span class="pfx ${esc(c.platform)}">${esc(PF[c.platform] || c.platform)}</span> ` : ""}Finish by ${esc(d.deadline || "7:30 pm")}, ${esc(c.date === d.today ? "today" : c.date)}</div>
       <h2 class="title">${esc(c.title)}</h2>
       <div class="row" style="margin:10px 0 16px"><a class="btn" href="${esc(c.asset)}" target="_blank" rel="noopener">Open the post</a>${c.linkedin_post && c.linkedin_post !== c.asset ? `<a class="btn ghost" href="${esc(c.linkedin_post)}" target="_blank" rel="noopener">Open the college LinkedIn post</a>` : ""}</div>
       <div class="muted small">Your personal share link (each click is counted for you)</div>
       <div class="share"><input class="ctl sl" readonly value="${esc(c.share_link)}" aria-label="Your share link"><button class="btn ghost sm cp">Copy</button><a class="btn gold sm" href="https://wa.me/?text=${wa}" target="_blank" rel="noopener">Share on WhatsApp</a></div>
+      <div class="row" style="margin-top:10px"><a class="btn li-btn sm" href="https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(c.asset)}" target="_blank" rel="noopener">Create a LinkedIn post</a></div>
     </div><div>
-      <div class="task ${dl?"done":""}"><div class="num">${dl?"✓":"1"}</div><div class="what"><b>LinkedIn repost or comment</b><span>Repost the college post, or share this one on your LinkedIn</span></div>${chip(c.linkedin)}</div>${note(c.li_info,"linkedin")}
+      <div class="task ${dl?"done":""}"><div class="num">${dl?"✓":"1"}</div><div class="what"><b>LinkedIn post</b><span>Create a post with this link, or repost the college post</span></div>${chip(c.linkedin)}</div>${note(c.li_info,"linkedin")}
       <div class="task ${c.clicks?"done":""}"><div class="num">${c.clicks?"✓":"2"}</div><div class="what"><b>WhatsApp share</b><span>${c.clicks} click${c.clicks===1?"":"s"} on your link so far</span></div>${c.clicks?`<span class="chip complete">Done</span>`:`<span class="chip missing">Not yet</span>`}</div>
       <div class="task ${ds?"done":""}"><div class="num">${ds?"✓":"3"}</div><div class="what"><b>WhatsApp Status</b><span>Put the post on your Status and upload a screenshot</span></div>${chip(c.wa_status)}</div>${note(c.st_info,"wa_status")}
     </div></div>
     ${dl && ds ? "" : `<div class="proof"><b>Send your proof</b><div class="grid3" style="grid-template-columns:1.3fr 1fr auto;align-items:end;margin-top:8px">
-      <label><div class="small muted">LinkedIn post or comment link</div><input class="ctl li" style="width:100%" placeholder="https://www.linkedin.com/feed/update/…"></label>
+      <label><div class="small muted">Link of your LinkedIn post or comment</div><input class="ctl li" style="width:100%" placeholder="https://www.linkedin.com/feed/update/…"></label>
       <label class="drop"><input type="file" class="shot" accept="image/*" hidden><span class="dt">Tap to add your Status screenshot</span></label>
       <button class="btn send">Send proof</button></div><div class="msg pm"></div><div class="muted small">Send the original screenshot from today. Old or repeated photos are flagged at once.</div></div>`}</div>`; };
   const rest = d.creatives.filter(c => !list.includes(c));
-  $("#view").innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">${newest === d.today ? "Today's tasks" : "Latest tasks"}</h2><div class="muted">${left ? `${left} of ${list.length} still to finish` : "All finished. Thank you!"}</div></div>
+  $("#view").innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">${live.length ? "Your tasks" : "Latest tasks"}</h2><div class="muted">${left ? `${left} of ${list.length} still to finish` : "All finished. Thank you!"}</div></div>
     ${list.map(card).join("")}
     ${rest.length ? `<div class="card"><h3>Earlier tasks</h3><div class="scroll"><table><tr><th>Date</th><th>Post</th><th>LinkedIn</th><th class="n">WhatsApp clicks</th><th>Status</th><th></th></tr>${rest.map(c => `<tr><td>${esc(c.date)}</td><td>${esc(c.title)}</td><td>${chip(c.linkedin)}</td><td class="n">${c.clicks}</td><td>${chip(c.wa_status)}</td><td><button class="btn ghost sm op" data-id="${esc(c.id)}">Open</button></td></tr>`).join("")}</table></div></div>` : ""}` + mine;
   bindMine();
@@ -375,7 +376,7 @@ function overview() {
   const spark = t.length > 1 ? (() => { const w = 600, h = 70, pts = t.map((x,i) => [i*(w-20)/(t.length-1)+10, h-8-(x.pct/100)*(h-16)]);
     return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline fill="none" stroke="#9E1B32" stroke-width="2.5" points="${pts.map(p=>p.join(",")).join(" ")}"/>${pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#C9A227"><title>${t[i].date}: ${t[i].pct}%</title></circle>`).join("")}</svg>`; })() : `<div class="muted small">The trend appears after two days of checks.</div>`;
   $("#view").innerHTML = `
-  <div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="muted small">${DASH.date ? `Latest check: ${esc(DASH.date)} · ${esc(DASH.slot)}` : "No checks have run yet."} · Scope: ${esc(scopeText())}</div>
+  <div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="muted small">${DASH.date ? `Latest check: ${esc(DASH.date)} · ${esc({"5pm":"5 pm","7pm":"7 pm","final":"7:30 pm, final result"}[DASH.slot] || DASH.slot)}` : "No checks have run yet."} · Scope: ${esc(scopeText())}</div>
     <button class="btn ghost sm" id="refresh">Refresh</button></div>
   <div class="kpis"><div class="kpi hl"><b>${pct}%</b><span>Completion</span></div><div class="kpi"><b>${done}</b><span>Complete</span></div>
     <div class="kpi"><b>${n("partial")+n("pending_check")}</b><span>Partly done / to verify</span></div><div class="kpi"><b>${n("nothing_done")}</b><span>Nothing done</span></div>
@@ -397,7 +398,7 @@ function pendingTable(rows) {
   if (!rows.length) return `<div class="empty">Nobody pending. 🎉</div>`;
   const last = {}; DASH.actions.forEach(a => { if (!last[a.target]) last[a.target] = a; });
   return `<table><tr><th>Faculty</th><th>Dept</th><th>Result</th><th>Pending</th><th>LinkedIn</th><th>Latest follow-up</th><th></th></tr>
-  ${rows.map(r => `<tr><td><b>${esc(r.name)}</b><div class="muted small">${esc(r.code)}</div></td><td>${esc(r.dept)}</td><td><span class="chip ${esc(r.result)}">${RES[r.result]||esc(r.result)}</span></td>
+  ${rows.map(r => `<tr><td><b>${esc(r.name)}</b><div class="muted small">${esc(r.code)}${r.phone ? ` · <a href="tel:+${esc(r.phone)}">+${esc(r.phone)}</a>` : ""}</div></td><td>${esc(r.dept)}</td><td><span class="chip ${esc(r.result)}">${RES[r.result]||esc(r.result)}</span></td>
     <td>${esc((r.missing||"").split(" ").filter(Boolean).map(t=>TASK[t]||t).join(", "))}</td>
     <td>${r.linkedin ? `<a href="${esc(liActivity(r.linkedin))}" target="_blank" rel="noopener">Check activity ↗</a>` : `<span class="muted small">No profile link</span>`}</td>
     <td class="small">${last[r.code] ? esc(last[r.code].action) + `<div class="muted">${esc(ROLE[last[r.code].by_role])} · ${esc(String(last[r.code].timestamp).slice(0,16).replace("T"," "))}</div>` : `<span class="muted">None</span>`}</td>
@@ -509,7 +510,7 @@ function registerView(w) {
     <label id="gDL"><span id="gDT">Department</span><select class="ctl" id="gD"></select><input class="ctl" id="gO" placeholder="Type your department" hidden></label>
     <label>Mobile number (WhatsApp)<input class="ctl" id="gP" inputmode="tel" autocomplete="tel" placeholder="10 digits"></label></div>
     <label>LinkedIn profile link<input class="ctl" id="gL" inputmode="url" placeholder="https://www.linkedin.com/in/your-name"></label>
-    <p class="muted small">Your number and LinkedIn link are seen by the administrator. Your HoD and Principal can open your LinkedIn link to check outreach activity.</p>
+    <p class="muted small">Your mobile number is seen by the administrator and your HoD. Your HoD and Principal can also open your LinkedIn link to check outreach activity.</p>
     <button class="btn" id="gGo">Send registration</button><div class="msg" id="gM"></div></div>`;
   const dom = String(w.email).split("@")[1]; $("#gI").value = {"jnncollege.edu.in":"JNNCAS","kjnec.in":"KJNEC","jnn.edu.in":"JNNIE"}[dom] || ""; $("#gI").disabled = dom === "jnncollege.edu.in" || dom === "kjnec.in";
   // an HoD may look after several departments or branches, so HoDs get tick boxes
@@ -592,9 +593,9 @@ async function linkedinView() {
 /* ---------- emails ---------- */
 async function emailsView() {
   const d = await api("email_info");
-  $("#view").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Task emails to faculty are ${d.on ? "ON" : "OFF"}</h3><button class="btn ${d.on ? "bad" : "ok"}" id="eS">${d.on ? "Turn off" : "Turn on"}</button></div>
-    <p>Sent from research@jnn.edu.in to ${d.recipients} registered faculty, Monday to Saturday. Reports to HoDs, Principals and administrators are <b>${d.reports ? "ON" : "OFF"}</b>. <button class="btn ghost sm" id="eR">${d.reports ? "Turn reports off" : "Turn reports on"}</button></p>
-    <table><tr><th>Time</th><th>Email</th><th>Who gets it</th></tr><tr><td>About 10 am</td><td>Today's tasks, with each person's own share links</td><td>Faculty</td></tr><tr><td>During the day</td><td>New task, when a new post is found or added</td><td>Faculty of that college</td></tr><tr><td>About 5 pm</td><td>Reminder of pending tasks</td><td>Faculty with something pending</td></tr><tr><td>About 8 pm</td><td>Final reminder</td><td>Faculty with something pending</td></tr><tr><td>About 8 am</td><td>Report on the last working day</td><td>HoDs, Principals and administrators</td></tr></table>
+  $("#view").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Emails to faculty and HoDs are ${d.on ? "ON" : "OFF"}</h3><button class="btn ${d.on ? "bad" : "ok"}" id="eS">${d.on ? "Turn off" : "Turn on"}</button></div>
+    <p>Sent from research@jnn.edu.in to ${d.recipients} registered faculty, Monday to Saturday. The evening result to Principals and administrators (including the Vice Chairman) is <b>${d.reports ? "ON" : "OFF"}</b>. <button class="btn ghost sm" id="eR">${d.reports ? "Turn reports off" : "Turn reports on"}</button></p>
+    <table><tr><th>Time</th><th>Email</th><th>Who gets it</th></tr><tr><td>About 10 am</td><td>Today's tasks, with each person's own share links</td><td>Faculty</td></tr><tr><td>During the day</td><td>New task, when a new post is found or added</td><td>Faculty of that college</td></tr><tr><td>About 5 pm</td><td>Reminder: finish by 7:30 pm</td><td>Faculty with something pending</td></tr><tr><td>About 5 pm</td><td>Open names of the department, with mobile numbers and steps</td><td>HoDs</td></tr><tr><td>About 7 pm</td><td>Last reminder</td><td>Faculty with something pending</td></tr><tr><td>After 7:30 pm</td><td>Result of the day</td><td>Principals and administrators, when reports are on</td></tr></table>
     <div class="row" style="margin-top:14px"><button class="btn ghost" id="eT">Send a test to me only</button><span class="small muted">${d.left} emails can still be sent today.${d.timers < 5 ? " The daily timers are not set up yet." : ""}</span></div><div class="msg" id="eM"></div></div>`;
   const run = async (op, data, ok) => { const m = $("#eM"); m.className = "msg"; m.textContent = "Please wait…"; try { await api(op, data); toast(ok); emailsView(); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
   $("#eT").onclick = () => run("email_test", {}, "Test sent. Check your inbox.");
@@ -625,7 +626,7 @@ api = async (op, data = {}) => {
       {id:"sample1",date:"2026-12-22",title:"Sample creative: Admissions Open",asset:home,linkedin_post:"",share_link:link,clicks:8,linkedin:"verified",wa_status:"accepted"}]}; }
   if (op === "dashboard") {
     const faculty = S.faculty.filter(f => AS === "admin" || (AS === "principal" ? f.institution === "JNNIE" : f.dept === "MBA")), codes = faculty.map(f => f.code);
-    return {as:AS,scope:{institution:AS==="admin"?"ALL":"JNNIE",depts:AS==="hod"?["MBA"]:[]},date:"2026-12-23",slot:"8pm",dates:[],faculty,rows:S.rows.filter(r => codes.includes(r.code)),
+    return {as:AS,scope:{institution:AS==="admin"?"ALL":"JNNIE",depts:AS==="hod"?["MBA"]:[]},date:"2026-12-23",slot:"final",dates:[],faculty,rows:S.rows.filter(r => codes.includes(r.code)),
       trend:[42,50,47,58,63,60].map((pct,i) => ({date:"2026-12-"+(18+i),pct})),actions:S.actions.filter(x => AS==="admin" || (AS==="principal" ? x.by_role!=="admin" : x.by_role==="hod")),
       hods:[{name:"Sample HoD, MBA",email:"hod@example.org",depts:"MBA"},{name:"Sample HoD, CSE",email:"hod.cse@example.org",depts:"CSE"}],
       pending:[{row:2,timestamp:"2026-12-23T18:20:00+05:30",code:"MBA04",creative_id:"sample2",type:"linkedin",value:"Sample LinkedIn link"},{row:3,timestamp:"2026-12-23T18:22:00+05:30",code:"MBA04",creative_id:"sample2",type:"wa_status",value:"Sample screenshot"}],
