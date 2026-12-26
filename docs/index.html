@@ -282,6 +282,33 @@ async function show(k) {
 
 /* ---------- faculty ---------- */
 const times = n => `${n} time${n === 1 ? "" : "s"}`;
+/** Writes a short LinkedIn text from the title and words of the post. Each person starts with a different version. It states only what the post itself says. */
+function liText(c, d, n) {
+  const NAME = {JNNIE:"J.N.N Institute of Engineering", JNNCAS:"J.N.N College of Arts and Science", KJNEC:"K.J.N Educational College"}, G = NAME[c.institution] || "J.N.N Group of Institutions";
+  const none = /^(New (Instagram|YouTube|LinkedIn|X|Facebook) post|Share the newest post on )/i.test(c.title), T = none ? "" : c.title.replace(/#\S+/g, "").trim().replace(/[.\s]+$/, ""), all = (c.title + " " + c.about).toLowerCase();
+  const seed = [...(d.code + c.id)].reduce((a, x) => (a * 31 + x.charCodeAt(0)) >>> 0, 7), pick = (list, k) => list[(seed + k * 7 + n) % list.length];
+  let say = String(c.about || "").replace(/https?:\/\/\S+/g, "").replace(/#\S+/g, "").replace(/\s+/g, " ").trim();
+  if (say.length > 260) { const cut = say.slice(0, 260), end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? ")); say = end > 60 ? cut.slice(0, end + 1) : cut.slice(0, cut.lastIndexOf(" ")) + "…"; }
+  const fest = (all.match(/christmas|new year|pongal|diwali|deepavali|onam|ramzan|ramadan|eid|easter|independence day|republic day|teachers'? day|women'?s day|ayudha pooja|vinayagar chaturthi|navaratri|holi\b/) || [""])[0].replace(/(^|\s)\w/g, x => x.toUpperCase());
+  const kind = fest ? "fest" : /admission|apply now|enrol|counsel+ing/.test(all) ? "adm" : /placed|placement|offer letter|winner|\bwon\b|\brank|award|prize|congrat|achiev|accredit|patent/.test(all) ? "win" : /hackathon|workshop|seminar|webinar|conference|symposium|lecture|training|expo|competition|\bfdp\b|ideathon|contest|bootcamp/.test(all) ? "event" : "gen";
+  const own = NAME[d.profile && d.profile.institution], who = own && d.profile.dept ? (d.profile.dept === "Education" ? `I teach at ${own}.` : `I work with the ${d.profile.dept} department at ${own}.`) : "";
+  const t = T ? `"${T}"` : `a new post`;
+  const first = {
+    fest: [`Happy ${fest} to my students, colleagues and friends.`, `Warm ${fest} wishes to everyone in my network.`, `Wishing you and your family a happy ${fest}.`, `${fest} greetings to all my students, past and present.`],
+    adm: [`Do you know a student who is choosing a college now?`, `Parents and students often ask me about admissions. This may help.`, `Sharing this for students who are planning their next step.`, `If a student in your family is looking for a college, please show them this.`],
+    win: [`Good news from ${G}.`, `I am happy to share this news from ${G}.`, `Congratulations to everyone behind this.`, `This made my day.`],
+    event: [`Students, please look at this one.`, `Sharing an update from ${G} for students and colleagues.`, `This may interest students who like to learn outside the classroom.`, `Please pass this on to a student who would like it.`],
+    gen: [`An update from ${G}.`, `Sharing this from ${G}.`, `Here is what is new at ${G}.`, `A post from ${G} that I would like you to see.`]}[kind];
+  const mid = [`${G} has posted ${t}.`, `${G} has shared ${t}.`, `Please see ${t} on the page of ${G}.`];
+  const last = {
+    fest: [`Enjoy the day with the people you love.`, `Have a peaceful and happy day.`, `My good wishes to you and your family.`],
+    adm: [`Send me a message if you have a question about the college.`, `Please share it with a family that needs it.`, `I am glad to answer questions about the college.`],
+    win: [`Well done to the whole team.`, `Please join me in congratulating them.`, `Leave a word of congratulations for them.`],
+    event: [`Please share it with your students and friends.`, `Tag a student who should see it.`, `Who among your students would like this?`],
+    gen: [`Please have a look and share it.`, `Your like and share will help it reach more students.`, `Tell me what you think of it.`]}[kind];
+  const tag = {fest: "#" + fest.replace(/[^A-Za-z]/g, ""), adm: "#Admissions", win: "#Achievement", event: "#StudentLife", gen: "#Education"}[kind], ctag = {JNNIE:"#JNNInstituteOfEngineering", JNNCAS:"#JNNCollege", KJNEC:"#KJNEducationalCollege"}[c.institution] || "#JNNInstitutions";
+  return [pick(first, 0), pick(mid, 1) + (say ? " " + say : ""), (kind === "fest" || kind === "win" || (n + seed) % 2 ? "" : who + " ") + pick(last, 2), c.asset, `${tag} ${ctag}`].join("\n\n");
+}
 const waRow = c => `<div class="task ${c.clicks?"done":""}"><div class="num">${c.clicks?"✓":"2"}</div><div class="what"><b>WhatsApp share</b><span>WhatsApp opened ${times(c.shares || 0)} · Link opened by others ${times(c.clicks)}</span>${c.shares && !c.clicks ? `<span>Done when the person who received your link opens it.</span>` : ""}</div>${c.clicks?`<span class="chip complete">Done</span>`:c.shares?`<span class="chip submitted">Waiting</span>`:`<span class="chip missing">Not yet</span>`}</div>`;
 /** Shows new WhatsApp counts without redrawing the page, so nothing the person has typed is lost. */
 function showCounts(x) { document.querySelectorAll(".tcard").forEach(el => { const n = x.counts[el.dataset.id]; if (n) el.querySelector(".wa").innerHTML = waRow(n); }); }
@@ -324,16 +351,18 @@ async function facultyHome() {
       <div class="row" style="margin:10px 0 16px"><a class="btn" href="${esc(c.asset)}" target="_blank" rel="noopener">Open the post</a>${c.linkedin_post && c.linkedin_post !== c.asset ? `<a class="btn ghost" href="${esc(c.linkedin_post)}" target="_blank" rel="noopener">Open the college LinkedIn post</a>` : ""}</div>
       <div class="muted small">Your personal share link</div>
       <div class="share"><input class="ctl sl" readonly value="${esc(c.share_link)}" aria-label="Your share link"><button class="btn ghost sm cp">Copy</button><a class="btn gold sm wab" href="https://wa.me/?text=${wa}" target="_blank" rel="noopener">Share on WhatsApp</a></div>
-      <div class="row" style="margin-top:10px"><a class="btn li-btn sm" href="https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(c.asset)}" target="_blank" rel="noopener">Create a LinkedIn post</a></div>
+      <div class="muted small" style="margin-top:14px">Your LinkedIn text is ready. You can change it.</div>
+      <textarea class="ctl lt" rows="8" data-n="0" aria-label="Text for your LinkedIn post">${esc(liText(c, d, 0))}</textarea>
+      <div class="row" style="margin-top:8px"><button class="btn li-btn sm lp">Create a LinkedIn post</button><button class="btn ghost sm lm">Another text</button></div>
     </div><div>
-      <div class="task ${dl?"done":""}"><div class="num">${dl?"✓":"1"}</div><div class="what"><b>LinkedIn post</b><span>Create a post with this link, or repost the college post</span></div>${chip(c.linkedin)}</div>${note(c.li_info,"linkedin")}
+      <div class="task ${dl?"done":""}"><div class="num">${dl?"✓":"1"}</div><div class="what"><b>LinkedIn post</b><span>Use the ready text, post it and send its link</span></div>${chip(c.linkedin)}</div>${note(c.li_info,"linkedin")}
       <div class="wa">${waRow(c)}</div>
-      <div class="task ${ds?"done":""}"><div class="num">${ds?"✓":"3"}</div><div class="what"><b>WhatsApp Status</b><span>Put the post on your Status and upload a screenshot</span></div>${chip(c.wa_status)}</div>${note(c.st_info,"wa_status")}
+      <div class="task ${ds?"done":""}"><div class="num">${ds?"✓":"3"}</div><div class="what"><b>WhatsApp Status</b><span>Put the title and your link on your Status and upload a screenshot</span></div>${chip(c.wa_status)}</div>${note(c.st_info,"wa_status")}
     </div></div>
     ${dl && ds ? "" : `<div class="proof"><b>Send your proof</b><div class="grid3" style="grid-template-columns:1.3fr 1fr auto;align-items:end;margin-top:8px">
       <label><div class="small muted">Link of your LinkedIn post or comment</div><input class="ctl li" style="width:100%" placeholder="Paste the link you copied from LinkedIn"></label>
       <label class="drop"><input type="file" class="shot" accept="image/*" hidden><span class="dt">Tap to add your Status screenshot</span></label>
-      <button class="btn send">Send proof</button></div><div class="msg pm"></div><div class="muted small">Send the original screenshot from today. Old or repeated photos are flagged at once.</div></div>`}</div>`; };
+      <button class="btn send">Send proof</button></div><div class="msg pm"></div><div class="muted small">Send the original screenshot from today. The website reads the picture: old photos, repeated photos and pictures without J.N.N are flagged at once.</div></div>`}</div>`; };
   const rest = d.creatives.filter(c => !list.includes(c));
   $("#view").innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">${live.length ? "Your tasks" : "Latest tasks"}</h2><div class="muted">${left ? `${left} of ${list.length} still to finish` : "All finished. Thank you!"}</div></div>
     ${list.map(card).join("")}
@@ -342,17 +371,43 @@ async function facultyHome() {
   document.querySelectorAll(".op").forEach(b => b.onclick = () => { facultyHome.pick = b.dataset.id; facultyHome().then(() => window.scrollTo(0, 0)); });
   document.querySelectorAll(".tcard").forEach(el => {
     const q = x => el.querySelector(x); let shot = null;
-    q(".cp").onclick = () => { navigator.clipboard.writeText(q(".sl").value); toast("Link copied"); };
+    q(".cp").onclick = () => { navigator.clipboard.writeText(c.title + "\n" + c.share_link); toast("Title and link copied. Paste them on your Status."); };
+    const c = d.creatives.find(x => x.id === el.dataset.id), lt = q(".lt");
+    q(".lm").onclick = () => { lt.dataset.n = +lt.dataset.n + 1; lt.value = liText(c, d, +lt.dataset.n); };
+    q(".lp").onclick = () => { navigator.clipboard.writeText(lt.value).catch(() => {}); toast("Text copied. If the LinkedIn box is empty, paste it there."); window.open("https://www.linkedin.com/feed/?shareActive=true&text=" + encodeURIComponent(lt.value), "_blank", "noopener"); };
     q(".wab").onclick = () => wentToWhatsApp(() => countShare(el.dataset.id));
     if (!q(".send")) return;
     q(".shot").onchange = async e => { const f = e.target.files[0]; if (!f) return; q(".dt").textContent = "Reading the photo…";
-      try { const about = await aboutPhoto(f); shot = Object.assign(await shrink(f), about); el.querySelector(".drop").classList.add("has"); q(".dt").textContent = "✓ " + f.name + (about.taken ? `, dated ${about.taken}` : ""); }
-      catch (x) { shot = null; q(".dt").textContent = "This photo could not be read. Please choose another."; } };
+      try { const about = await aboutPhoto(f); const small = await shrink(f); q(".dt").textContent = "Checking that it is a college post…"; q(".send").disabled = true;
+        const words = await readWords(f), found = words === null || /jnn|kjn|research274/.test(words.toLowerCase().replace(/[^a-z0-9]/g, ""));
+        shot = Object.assign(small, about, {words}); q(".drop").classList.toggle("has", found); q(".dt").textContent = (found ? "✓ " : "⚠ ") + f.name + (about.taken ? `, dated ${about.taken}` : "");
+        const m = q(".pm"); m.className = found ? "msg pm" : "msg pm err"; m.textContent = found ? "" : "J.N.N was not found in this photo. If you send it, it will be flagged. Please choose the screenshot of the college post on your Status."; }
+      catch (x) { shot = null; q(".dt").textContent = "This photo could not be read. Please choose another."; }
+      q(".send").disabled = false; };
     q(".send").onclick = async () => { const m = q(".pm"); m.className = "msg pm"; m.textContent = "Checking and sending…"; q(".send").disabled = true;
       try { const x = await api("submit_proof", {creative_id: el.dataset.id, linkedin_url: q(".li").value.trim(), screenshot: shot}), bad = x.statuses.filter(z => z.status === "flagged");
         toast(bad.length ? bad[0].flag.split(". ")[0] : "Sent. The PR desk will confirm it."); await facultyHome(); }
       catch (e) { m.className = "msg pm err"; m.textContent = e.message; q(".send").disabled = false; } };
   });
+}
+/** Reads the words in a screenshot on the person's own device. The picture goes to nobody else for this. Returns null if it cannot be read. */
+let READER = null;
+function reader() {
+  return READER = READER || (async () => {
+    await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js"; s.onload = ok; s.onerror = () => no(new Error("reader not loaded")); document.head.appendChild(s); });
+    return Tesseract.createWorker("eng", 1);
+  })().catch(e => { READER = null; throw e; });
+}
+async function readWords(f) {
+  const work = (async () => {
+    const w = await reader(), im = await createImageBitmap(f), W = im.width, H = im.height;
+    const part = (y, h, wide, flip) => { const k = Math.min(3, wide / W), c = document.createElement("canvas"); c.width = Math.round(W * k); c.height = Math.round(h * k); const g = c.getContext("2d"); g.filter = `grayscale(1)${flip ? " invert(1)" : ""}`; g.imageSmoothingQuality = "high"; g.drawImage(im, 0, y, W, h, 0, 0, c.width, c.height); return c; };
+    const read = async (...a) => (await w.recognize(part(...a))).data.text, seen = t => /jnn|kjn|research274/.test(t.toLowerCase().replace(/[^a-z0-9]/g, ""));
+    let t = await read(0, H, Math.min(W, 1400), false) + "\n" + await read(0, H * .13, 1400, true);      // the whole picture, then the name and time at the top
+    for (let i = 0; i < 4 && !seen(t); i++) t += "\n" + await read(H * [0, .22, .46, .7][i], H * .3, 1800, true);   // a closer look for small logos
+    return t;
+  })();
+  return Promise.race([work, new Promise(ok => setTimeout(() => ok(null), 60000))]).catch(() => null);
 }
 /** Reads the date a photo was taken and its fingerprints, on the person's own device, before the photo is made smaller. */
 async function aboutPhoto(f) {
@@ -482,7 +537,7 @@ function hodsView() {
 }
 function verifyView() {
   const P = (DASH.pending || []).slice().sort((a,b) => (b.status === "flagged") - (a.status === "flagged")), F = facBy(), CT = {}; (DASH.creatives || []).forEach(c => CT[c.creative_id] = c.title);
-  $("#view").innerHTML = `<div class="card"><h3>Proofs waiting for confirmation</h3><div class="sub">Red ones were flagged by the website as old or repeated. The faculty member has already been told. Confirm one only if the flag is wrong.</div>
+  $("#view").innerHTML = `<div class="card"><h3>Proofs waiting for confirmation</h3><div class="sub">Red ones were flagged by the website as old, repeated or not a college post. The faculty member has already been told. Confirm one only if the flag is wrong.</div>
     ${P.length ? `<table class="wide"><tr><th>Sent</th><th>Faculty</th><th>Task</th><th>Type</th><th>Dated</th><th>Check</th><th>Proof</th><th></th></tr>${P.map(p => `<tr id="p${p.row}"><td class="small">${esc(String(p.timestamp).replace("T"," ").slice(0,16))}</td>
       <td>${esc((F[p.code]||{}).name||p.code)}<div class="muted small">${esc(p.code)}</div></td><td>${esc(CT[p.creative_id]||p.creative_id)}</td><td>${esc(TASK[p.type]||p.type)}</td><td class="small">${esc(p.taken_on||"Not known")}</td><td class="small">${p.status === "flagged" ? `<div class="warn" style="margin:0">⚠ ${esc(p.flag)}</div>` : p.flag ? esc(p.flag) : p.taken_on ? `<span class="chip complete">No problem found</span>` : `<span class="muted">Not checked</span>`}</td>
       <td>${/^https?:/.test(p.value) ? `<a href="${esc(p.value)}" target="_blank" rel="noopener">Open ↗</a>` : esc(p.value)}</td>
@@ -583,9 +638,9 @@ fetch(API + "?action=feed").then(r => r.json()).then(d => { if (d.items && d.ite
 async function feedView() {
   const d = await api("feed"), rest = d.items.filter(x => x.platform !== "youtube");
   $("#view").innerHTML = `<div class="feeds" style="margin-bottom:18px">${collegeCards(d)}</div>
-    ${AS === "admin" ? `<div class="card"><h3>Add a post as a task</h3><div class="sub">Paste links of Instagram, LinkedIn, X or Facebook posts, one per line. Each becomes a task for the faculty of that college at once, and they get an email. To show a LinkedIn post itself on the website, open the post's menu on LinkedIn, choose &quot;Embed this post&quot; and paste that code here. New YouTube videos become tasks by themselves.</div><textarea class="ctl" id="pL" placeholder="https://www.linkedin.com/posts/…"></textarea><div class="row" style="margin-top:10px"><select class="ctl" id="pI"><option value="ALL">All colleges</option>${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select><input class="ctl" id="pC" placeholder="Short title, e.g. Christmas celebrations" style="flex:1;min-width:200px"><button class="btn" id="pGo">Add posts</button></div><div class="msg" id="pM"></div></div>` : ""}
+    ${AS === "admin" ? `<div class="card"><h3>Add a post as a task</h3><div class="sub">Paste links of Instagram, LinkedIn, X or Facebook posts, one per line. Each becomes a task for the faculty of that college at once, and they get an email. To show a LinkedIn post itself on the website, open the post's menu on LinkedIn, choose &quot;Embed this post&quot; and paste that code here. New YouTube videos become tasks by themselves.</div><textarea class="ctl" id="pL" placeholder="https://www.linkedin.com/posts/…"></textarea><textarea class="ctl" id="pA" style="margin-top:10px;min-height:80px" placeholder="What does the post say? Paste its caption here. It is used to write the LinkedIn text for the faculty."></textarea><div class="row" style="margin-top:10px"><select class="ctl" id="pI"><option value="ALL">All colleges</option>${Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select><input class="ctl" id="pC" placeholder="Short title, e.g. Christmas celebrations" style="flex:1;min-width:200px"><button class="btn" id="pGo">Add posts</button></div><div class="msg" id="pM"></div></div>` : ""}
     <div class="card"><h3>Posts to like, comment on and share</h3>${rest.length ? `<div class="scroll"><table><tr><th>Date</th><th>College</th><th>Page</th><th>Post</th></tr>${rest.map(x => `<tr><td>${esc(x.date)}</td><td class="small">${esc(INST[x.institution]||x.institution)}</td><td>${esc(PF[x.platform]||x.platform)}</td><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.caption || "Open post")} ↗</a></td></tr>`).join("")}</table></div>` : `<div class="empty">No posts added in the last 30 days.</div>`}</div>`;
-  if ($("#pGo")) $("#pGo").onclick = async () => { const m = $("#pM"); m.className = "msg"; m.textContent = "Saving…"; try { const x = await api("add_posts", {links: $("#pL").value, institution: $("#pI").value, caption: $("#pC").value}); toast(`${x.tasks} new task${x.tasks === 1 ? "" : "s"}${x.mailed ? `, ${x.mailed} emailed` : ""}${x.skipped ? `, ${x.skipped} link not accepted` : ""}`); DASH = null; feedView(); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
+  if ($("#pGo")) $("#pGo").onclick = async () => { const m = $("#pM"); m.className = "msg"; m.textContent = "Saving…"; try { const x = await api("add_posts", {links: $("#pL").value, institution: $("#pI").value, caption: $("#pC").value, about: $("#pA").value}); toast(`${x.tasks} new task${x.tasks === 1 ? "" : "s"}${x.mailed ? `, ${x.mailed} emailed` : ""}${x.skipped ? `, ${x.skipped} link not accepted` : ""}`); DASH = null; feedView(); } catch (e) { m.className = "msg err"; m.textContent = e.message; } };
 }
 
 /* ---------- WhatsApp and LinkedIn activity ---------- */
