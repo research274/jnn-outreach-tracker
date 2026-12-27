@@ -340,7 +340,7 @@ function postKey_(u) {
   return m ? m[1] : u.replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase();
 }
 /** Which tasks a faculty member gets. K.J.N staff share both the Engineering and the Arts and Science posts. */
-function taskFor_(c, inst) { return !c.institution || c.institution === 'ALL' || c.institution === inst || inst === 'KJNEC'; }
+function taskFor_(c, inst) { return c.institution !== 'REMOVED' && (!c.institution || c.institution === 'ALL' || c.institution === inst || inst === 'KJNEC'); }
 
 /** Posts that come after 5 pm, or on a Sunday, are due on the next working day. */
 function taskDay_() {
@@ -603,12 +603,13 @@ const OPS = {
     const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
     const since = Utilities.formatDate(new Date(Date.now() - 13 * 864e5), TZ, 'yyyy-MM-dd');
     const mineRow = readTab_('faculty').find(f => f.code === r.code) || {};
-    const creatives = readTab_('creatives').filter(c => c.date >= since && (c.added || c.date) <= today && taskFor_(c, mineRow.institution)).sort((a, b) => (a.date < b.date ? 1 : -1));
-    const proofs = readTab_('proofs').filter(p => p.code === r.code);
+    const proofs = readTab_('proofs').filter(p => p.code === r.code), sent = {}, old = day_(-60);
+    proofs.forEach(p => sent[p.creative_id] = 1);
+    const creatives = readTab_('creatives').filter(c => (c.date >= since || (c.date >= old && sent[c.creative_id])) && (c.added || c.date) <= today && taskFor_(c, mineRow.institution)).sort((a, b) => (a.date < b.date ? 1 : -1));
     const clicks = readTab_('clicks').filter(c => c.code === r.code), shares = readTab_('shares').filter(c => c.code === r.code), media = media_();
     const site = props.getProperty('SITE_URL') || SITE;
     return {
-      code: r.code, today: today, profile: { phone: mineRow.phone || '', linkedin: mineRow.linkedin || '', dept: mineRow.dept || '', institution: mineRow.institution || '' },
+      code: r.code, seat: Math.max(0, (mineRow._row || 2) - 2), today: today, profile: { phone: mineRow.phone || '', linkedin: mineRow.linkedin || '', dept: mineRow.dept || '', institution: mineRow.institution || '' },
       deadline: '7:30 pm',
       creatives: creatives.map(c => {
         const mine = proofs.filter(p => p.creative_id === c.creative_id);
@@ -643,7 +644,7 @@ const OPS = {
     const r = me.roles.find(x => x.role === 'faculty');
     if (!r) throw new Error('not registered as faculty');
     const cid = String(b.creative_id || '');
-    const cr = readTab_('creatives').find(c => c.creative_id === cid);
+    const cr = readTab_('creatives').find(c => c.creative_id === cid && c.institution !== 'REMOVED');
     if (!cr) throw new Error('unknown task');
     const mine = readTab_('faculty').find(f => f.code === r.code) || {};
     if (!taskFor_(cr, mine.institution)) throw new Error('this task is not for your college');
@@ -723,7 +724,8 @@ const OPS = {
     if (r.role === 'admin') {
       out.pending = readTab_('proofs').map(p => Object.assign({ row: p._row }, p)).filter(p => p.status === 'submitted' || p.status === 'flagged').slice(-300);
       out.sure = readTab_('proofs').map(p => Object.assign({ row: p._row }, p)).filter(p => p.checked_by === 'website' && (p.status === 'accepted' || p.status === 'verified') && String(p.timestamp).slice(0, 10) >= day_(-1)).slice(-200).reverse();
-      out.creatives = readTab_('creatives').sort((x, y) => (x.date < y.date ? 1 : -1)).slice(0, 30);
+      out.creatives = readTab_('creatives').filter(c => c.institution !== 'REMOVED').sort((x, y) => (x.date < y.date ? 1 : -1)).slice(0, 60);
+      progress_(out.creatives, fac); out.today = day_(0); out.next_day = taskDay_();
       const md = media_(); out.creatives.forEach(c => c.media = (md[c.creative_id] || []).filter(x => x.kind !== 'strip').map(x => ({ id: x.id, kind: x.kind, name: x.name })));
       out.users = readTab_('users').map(u => ({ email: u.email, name: u.name, role: u.role, institution: u.institution, depts: u.depts }));
     }
@@ -774,6 +776,55 @@ const OPS = {
   },
 
   /** Admin adds the day's creative. */
+  release: (me, b) => {
+    requireAdmin_(me);
+    const kind = String(b.kind || ''), today = day_(0), date = String(b.date || taskDay_()), inst = String(b.institution || 'ALL'), title = String(b.title || '').split('\n')[0].trim().slice(0, 120), about = String(b.about || '').trim().slice(0, 600);
+    if (['instagram', 'linkedin', 'photo', 'video', 'other'].indexOf(kind) < 0) throw new Error('choose what you want to give');
+    if (inst !== 'ALL' && !Object.prototype.hasOwnProperty.call(INSTITUTIONS, inst)) throw new Error('choose the college');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('choose the date');
+    if (date < today) throw new Error('This date is over. Please choose today or a later date.');
+    let url = '', platform = 'photo', post = null;
+    if (kind === 'photo' || kind === 'video') {
+      if (!b.with_files) throw new Error('choose the ' + kind + ' first');
+      if (title.length < 4) throw new Error('type a short title');
+      url = (PAGES.find(p => p.institution === inst) || PAGES[0]).instagram;
+    } else {
+      url = (String(b.link || '').replace(/&amp;/g, '&').match(/https?:\/\/[^\s"'<>]+/) || [''])[0];
+      if (!url) throw new Error('paste the link of the post');
+      if (/lnkd\.in\//i.test(url)) url = fullLink_(url);
+      platform = platform_(url) || '';
+      if (kind === 'instagram' && !/instagram\.com\/(?:[\w.]+\/)?(?:p|reel|reels|tv|share)\/[\w-]+/i.test(url)) throw new Error('This is not the link of an Instagram post. Open the post in Instagram, tap Share, then Copy link.');
+      if (!/^https:/i.test(url)) throw new Error('the link must start with https://');
+      if (kind === 'linkedin' && !/linkedin\.com\/(posts|feed\/update|embed\/feed\/update|pulse|events)\//i.test(url)) throw new Error('This is not the link of a LinkedIn post. Open the post, click the three dots, then Copy link to post.');
+      if (platform) post = { timestamp: now_(), date: today, institution: inst, platform: platform, url: url, caption: title, about: about, by: me.email };
+      const emb = url.match(/linkedin\.com\/embed\/feed\/update\/(urn:li:\w+:\d+)/);
+      if (emb) url = 'https://www.linkedin.com/feed/update/' + emb[1] + '/';
+    }
+    const made = locked_(() => {
+      const have = readTab_('creatives'), ids = {}; have.forEach(c => ids[String(c.creative_id).toLowerCase()] = 1);
+      const twin = platform === 'photo' ? null : have.find(c => c.institution !== 'REMOVED' && postKey_(c.asset_url) === postKey_(url));
+      if (twin) throw new Error('This post is already a task: "' + twin.title + '", ' + nice_(twin.date) + '.');
+      let id = String(b.id || '').trim();
+      if (id && !b.auto) { if (!/^[a-z0-9_-]{2,20}$/i.test(id)) throw new Error('short ID: 2 to 20 letters or digits, without spaces'); if (ids[id.toLowerCase()]) throw new Error('that short ID is already used'); }
+      else { const pre = { instagram: 'ig', linkedin: 'li', photo: 'ph', video: 'vd' }[kind] || 'ln'; let n = 1; do { id = pre + date.slice(5).replace('-', '') + '-' + n++; } while (ids[id]); }
+      const label = { instagram: 'Instagram', youtube: 'YouTube', linkedin: 'LinkedIn', x: 'X', facebook: 'Facebook' }[platform] || 'college';
+      const row = { creative_id: id, date: date, title: title || 'New ' + label + ' post', asset_url: url, linkedin_post_url: platform === 'linkedin' ? url : '', institution: inst, platform: platform, added: today, about: about };
+      appendRows_('creatives', [row]);
+      if (post) appendRows_('posts', [post]);
+      return row;
+    });
+    return { ok: true, id: made.creative_id, title: made.title, mailed: b.with_files ? 0 : tellNew_([made]) };
+  },
+
+  /** PR desk takes back a task that was released by mistake. The row stays in the sheet, but nobody sees it and it is not counted. */
+  remove_task: (me, b) => {
+    requireAdmin_(me);
+    const c = readTab_('creatives').find(x => x.creative_id === String(b.id) && x.institution !== 'REMOVED');
+    if (!c) throw new Error('this task was already removed');
+    setCells_('creatives', c._row, { date: '', institution: 'REMOVED' });
+    return { ok: true };
+  },
+
   add_creative: (me, b) => {
     requireAdmin_(me);
     const id = String(b.id || '').trim();
@@ -1035,6 +1086,23 @@ function send_(to, subject, html) {
   catch (e) { via = 'failed: ' + e.message; }
   try { appendRows_('outbox', [{ run_at: now_(), date: day_(0), slot: '', mode: 'apps-script', to: to, via: via, subject: subject, body: '' }]); } catch (e) { /* log only */ }
   if (via !== 'email' && /^\[TEST\]/.test(subject)) throw new Error(via);
+}
+
+/** For every task: who finished all three parts, and how many are waiting for the PR desk. */
+function progress_(list, fac) {
+  const st = {}, clicked = {};
+  readTab_('proofs').forEach(p => { const k = p.code + '|' + p.creative_id + '|' + p.type; if (st[k] !== 'accepted' && st[k] !== 'verified') st[k] = String(p.status).trim().toLowerCase(); });
+  readTab_('clicks').forEach(c => clicked[c.code + '|' + c.creative_id] = 1);
+  list.forEach(c => {
+    c.done = []; c.waiting = 0; c.total = 0;
+    fac.forEach(f => {
+      if (!taskFor_(c, f.institution)) return;
+      c.total++;
+      const k = f.code + '|' + c.creative_id, two = [st[k + '|linkedin'], st[k + '|wa_status']], sure = x => x === 'accepted' || x === 'verified';
+      if (!clicked[k]) return;
+      if (two.every(sure)) c.done.push(f.name || f.code); else if (two.every(x => sure(x) || x === 'submitted')) c.waiting++;
+    });
+  });
 }
 
 /** Works out each person's result for one day (the same rules as tracker/checker.py). */
