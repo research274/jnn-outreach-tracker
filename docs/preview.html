@@ -307,39 +307,92 @@ function hashTags(c, all, kind, fest) {
   own.slice(0, 4).forEach(add);
   add({JNNIE:"#JNNInstituteOfEngineering", JNNCAS:"#JNNCollege", KJNEC:"#KJNEducationalCollege"}[c.institution] || "#JNNInstitutions");
   if (kind === "fest") add("#" + fest.replace(/[^A-Za-z]/g, ""));
-  [[/hackathon/, "#Hackathon"], [/workshop/, "#Workshop"], [/seminar|webinar|guest lecture|lecture/, "#GuestLecture"], [/conference|symposium/, "#Conference"], [/placement|placed|offer letter/, "#CampusPlacement"], [/admission|apply now|enrol/, "#AdmissionsOpen"], [/ideathon|innovation|startup|start-up|incubat|entrepreneur/, "#Innovation"], [/artificial intelligence|machine learning|\bai\b/, "#ArtificialIntelligence"], [/data science/, "#DataScience"], [/cyber/, "#CyberSecurity"], [/robot/, "#Robotics"], [/vlsi|semiconductor|embedded/, "#Semiconductors"], [/\biot\b|internet of things/, "#IoT"], [/\bmba\b|management|business/, "#Management"], [/commerce|bcom|b\.com|account/, "#Commerce"], [/psycholog/, "#Psychology"], [/b\.?ed\b|teacher/, "#TeacherEducation"], [/sport|cricket|football|athlet|kabaddi/, "#CollegeSports"], [/\bnss\b|blood donation|volunteer|social service/, "#CommunityService"], [/yoga|wellness/, "#Wellness"], [/cultural|dance|music/, "#CampusCulture"], [/graduation|convocation/, "#Graduation"], [/research|journal|patent/, "#Research"], [/accredit|naac|\bnba\b/, "#QualityEducation"]].forEach(([x, t]) => { if (x.test(all)) add(t); });
-  ({fest: ["#Celebration", "#CampusLife", "#CollegeLife"], adm: ["#Admissions", "#FutureStudents", "#CollegeLife"], win: ["#ProudMoment", "#StudentSuccess", "#Achievement"], event: ["#StudentLife", "#Learning", "#SkillDevelopment"], gen: ["#CampusLife", "#StudentLife"]}[kind]).forEach(add);
+  [[/hackathon/, "#Hackathon"], [/workshop/, "#Workshop"], [/seminar|webinar|guest lecture|lecture (series|on|by)/, "#GuestLecture"], [/\be-?books?\b/, "#Ebooks"], [/programming|python|java\b/, "#Programming"], [/digital marketing/, "#DigitalMarketing"], [/conference|symposium/, "#Conference"], [/placement|placed|offer letter/, "#CampusPlacement"], [/admission|apply now|enrol/, "#AdmissionsOpen"], [/ideathon|innovation|startup|start-up|incubat|entrepreneur/, "#Innovation"], [/artificial intelligence|machine learning|\bai\b/, "#ArtificialIntelligence"], [/data science/, "#DataScience"], [/cyber/, "#CyberSecurity"], [/robot/, "#Robotics"], [/vlsi|semiconductor|embedded/, "#Semiconductors"], [/\biot\b|internet of things/, "#IoT"], [/\bmba\b|\bmanagement\b|\bbusiness\b/, "#Management"], [/commerce|bcom|b\.com|account/, "#Commerce"], [/psycholog/, "#Psychology"], [/b\.?ed\b|teacher/, "#TeacherEducation"], [/sport|cricket|football|athlet|kabaddi/, "#CollegeSports"], [/\bnss\b|blood donation|volunteer|social service/, "#CommunityService"], [/yoga|wellness/, "#Wellness"], [/cultural|dance|music/, "#CampusCulture"], [/graduation|convocation/, "#Graduation"], [/\bresearch|patent/, "#Research"], [/accredit|naac|\bnba\b/, "#QualityEducation"]].forEach(([x, t]) => { if (x.test(all)) add(t); });
+  ({fest: ["#Celebration", "#CampusLife", "#CollegeLife"], adm: ["#Admissions", "#FutureStudents", "#CollegeLife"], book: ["#Books", "#StudyMaterial", "#EngineeringStudents"], win: ["#ProudMoment", "#StudentSuccess", "#Achievement"], event: ["#StudentLife", "#Learning", "#SkillDevelopment"], gen: ["#CampusLife", "#StudentLife"]}[kind]).forEach(add);
   add({JNNIE:"#EngineeringCollege", JNNCAS:"#ArtsAndScience", KJNEC:"#TeacherEducation"}[c.institution] || "#HigherEducation"); add("#JNNInstitutions"); add("#Education"); add("#Chennai");
   return T;
 }
-/** Words read from a poster, without broken lines. */
-const cleanWords = t => String(t || "").split(/\n+/).map(x => x.replace(/[^\p{L}\p{N}\s.,:;&@%()'"\/#+-]/gu, "").replace(/\s+/g, " ").trim()).filter(x => { const w = x.split(" ").filter(y => /^[\p{L}\p{N}.,:&'()-]{3,}$/u.test(y)); return w.length && w.join("").length >= x.replace(/ /g, "").length * .7 && /[A-Za-z]{3}/.test(x); }).filter((x, i, a) => a.findIndex(y => y.toLowerCase() === x.toLowerCase()) === i);
+/* ---------- reading a poster: only clear, real words are used ---------- */
+/** Splits text into sentences. "Dr. K. Meena" and "store.pothi.com" stay in one piece. */
+function sentences(t) { const out = []; let a = ""; String(t).split(/\s+/).filter(Boolean).forEach((w, i, L) => { a += (a ? " " : "") + w; if (/[.!?]["')]?$/.test(w) && !/^(dr|mr|mrs|ms|prof|er|rs|st|no|vs)\.$/i.test(w) && !/^([A-Z]\.)+$/.test(w) && (!L[i + 1] || /^["'(]?[^a-z]/.test(L[i + 1]))) { out.push(a); a = ""; } }); if (a) out.push(a); return out; }
+let WORDS = null;
+const loadWords = () => WORDS ? Promise.resolve(WORDS) : fetch("words.txt").then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => WORDS = new Set(t.split("\n"))).catch(() => new Set());
+const SHORT = /^(AI|ML|IOT|VLSI|ASIC|FPGA|J\.?N\.?N|K\.?J\.?N|JISIC|NAAC|NBA|AICTE|UGC|NIRF|IIC|MSME|BIRAC|MBA|BBA|BCA|MCA|FDP|SDP|CSE|ECE|EEE|IT|NSS|NCC|YRC|IEEE|ISTE|CSI|ACM|ISRO|DRDO|IIT|NIT|TNEA|AWS|TCS|HCL|UG|PG|II|III|IV|VI|VII|VIII|USA|UK|UAE|PM|AM|LLM|HR|CEO|CTO|MOU)$/i;
+/** Is this a real word, number, short name, web address or #tag? */
+function realWord(w, W) {
+  const x = w.replace(/^[^\p{L}\p{N}#@]+|[^\p{L}\p{N}+]+$/gu, ""); if (!x) return true;
+  if (/^[#@]?[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(x) && /\.(com|in|org|edu|net|io|ac|gov)\b/i.test(x)) return true;
+  if (/^[#@][\p{L}\p{N}_]{3,}$/u.test(x) || /^[₹$]?\d[\d.,:/-]*(st|nd|rd|th|am|pm|k|l|hrs?|%|\+)?$/i.test(x) || SHORT.test(x.replace(/['’]s$/, "")) || /^([A-Z]\.){1,4}[A-Z]?\.?$/.test(x)) return true;
+  if (/[^\x00-\u024F\u2019]/.test(x)) return true;                                          // Tamil and other scripts are left to the person
+  return x.toLowerCase().replace(/’/g, "'").replace(/'s$/, "").split(/[-/&+']/).every(y => !y || W.has(y) || W.has(y.replace(/s$/, "")) || W.has(y.replace(/ed$|ing$/, "")) || W.has(y.replace(/ed$|ing$/, "e")) || /^\d+$/.test(y) || (y.length === 1 && /^[a-z]$/.test(y) && x.length > 1));
+}
+const oddWords = (t, W) => W && W.size ? [...new Set(String(t).split(/\s+/).filter(w => w && !realWord(w, W)).map(w => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")))].filter(Boolean) : [];
+/** ALL CAPITALS become normal writing. Short names such as AI and MBA stay. */
+function calm(t, W, title) {
+  t = t.replace(/\s*[·•|]\s*/g, ", ").replace(/\bAl\b/g, "AI").replace(/\bJ[-.\s]?N[-.\s]?N\b\.?/g, "J.N.N").replace(/\s+([,.;:!?])/g, "$1").replace(/\s+/g, " ").trim();
+  const letters = t.replace(/[^A-Za-z]/g, ""); if (letters.length > 3 && letters.replace(/[^A-Z]/g, "").length > letters.length * .75) t = t.split(" ").map((w, i) => SHORT.test(w.replace(/[^A-Za-z.]/g, "")) || /^([A-Z]\.)+/.test(w) ? w : title && !(i && /^(and|or|of|on|in|for|the|a|an|to|with|by|at|from)$/i.test(w)) ? w.toLowerCase().replace(/(^|[-/("'])([a-z])/g, (m, a, b) => a + b.toUpperCase()) : w.toLowerCase()).join(" ");
+  return t.replace(/^(["'(]?)([a-z])/, (m, a, b) => a + b.toUpperCase());
+}
+/** Takes the reader's result for one picture and gives a title and a few whole sentences. Unclear lines are left out. */
+function posterText(data, W) {
+  const L = [], med = a => a.slice().sort((x, y) => x - y)[a.length >> 1] || 0;
+  (data.blocks || []).forEach(b => (b.paragraphs || []).forEach(p => (p.lines || []).forEach(l => {
+    const w = (l.words || []).filter(x => x.text.trim()), h = med(w.map(x => x.bbox.y1 - x.bbox.y0)); let part = [], cols = [];
+    w.forEach((x, i) => { if (i && x.bbox.x0 - w[i - 1].bbox.x1 > h * 1.6) { cols.push(part); part = []; } part.push(x); }); cols.push(part);
+    cols = cols.map(c => { while (c.length && (c[0].confidence < 60 || !/[\p{L}\p{N}]/u.test(c[0].text))) c = c.slice(1); while (c.length && (c[c.length - 1].confidence < 60 || !/[\p{L}\p{N}]/u.test(c[c.length - 1].text))) c = c.slice(0, -1); return c; }).filter(c => c.length);
+    if (cols.length > 2) return;                                                               // a row of small pictures, such as book covers
+    cols.forEach(c => { const t = c.map(x => x.text).join(" ").replace(/[|_~=<>\\{}[\]]/g, " ").replace(/\s+/g, " ").trim(), conf = c.reduce((a, x) => a + x.confidence, 0) / c.length;
+      L.push({t, conf, two: cols.length > 1, h: med(c.map(x => x.bbox.y1 - x.bbox.y0)), x0: c[0].bbox.x0, x1: c[c.length - 1].bbox.x1, y0: Math.min(...c.map(x => x.bbox.y0)), y1: Math.max(...c.map(x => x.bbox.y1)), bad: oddWords(t, W).length, n: c.length}); });
+  })));
+  const H = Math.max(1, ...L.map(l => l.y1)), contact = L.filter(l => /\d{5}[ -]?\d{5}|@[\w.-]+\.\w|\bphone\b|\bwhatsapp\b|\bcontact\b/i.test(l.t));
+  const head = /institute of|college of|educational college|group of institutions|trust\b|autonomous|affiliated|approved by|accredit|naac|anna university|\bgrade\b|university of madras|^foundation$|^engineering$|^arts (&|and) science$|sample poster/i;
+  let G = L.filter(l => l.conf >= 78 && l.t.replace(/[^\p{L}\p{N}]/gu, "").length >= 3 && /\p{L}{2}/u.test(l.t) && !head.test(l.t) && !contact.includes(l) && !(l.y0 > H * .8 && !/\b20\d\d\b|\d\s*[ap]\.?m\b/i.test(l.t) && contact.some(c => Math.abs(c.y0 - l.y0) < l.h * 6)));
+  const NAME = /^(dr|prof|mr|mrs|ms|er|thiru|tmt|shri|smt)\b\.?\s*\p{L}/iu; G = G.filter(l => l.bad === 0 || (NAME.test(l.t) && l.conf >= 85) || (l.n >= 4 && l.bad === 1 && l.conf >= 90));
+  if (!G.length) return {title: "", about: ""};
+  const big = Math.max(...G.map(l => l.h)); G = G.filter(l => l.h >= big * .3).sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
+  const S = []; G.forEach(l => { const p = S[S.length - 1];                                     // lines that belong together become one sentence
+    if (p && !l.two && !p.two && l.y0 - p.y1 < Math.max(l.h, p.h) * 1.5 && Math.abs(l.h - p.h) < p.h * .4 && (/[,&-]$|\b(and|of|in|for|the|to|with|on|by|from)$/i.test(p.t) || /^[a-z]/.test(l.t) || (l.h > big * .75 && p.h > big * .75 && Math.abs(l.h - p.h) < p.h * .4 && p.t.length < 60 && !/[.!?]$/.test(p.t)))) { p.t += " " + l.t; p.y1 = l.y1; } else S.push({...l}); });
+  const one = S.filter((x, i) => S.findIndex(y => y.t.toLowerCase() === x.t.toLowerCase()) === i), can = one.filter(x => !/\b(for|of|and|the|to|with|by|at|in|a|an)$/i.test(x.t) && !NAME.test(x.t)).filter(x => x.t.split(" ").length > 1 || x.t.length > 7), top = can.slice().sort((a, b) => b.h * Math.min(1, b.t.length / 12) - a.h * Math.min(1, a.t.length / 12))[0];
+  one.forEach((x, i) => { const y = one[i + 1]; if (x === top || !y) return;
+    if (y === top && /\b(on|titled|presents|about|for)$/i.test(x.t)) x.t += " " + calm(top.t, W, true);                          // "Guest Lecture on" + the title
+    else if (y !== top && NAME.test(x.t) && !NAME.test(y.t) && !/\d/.test(y.t) && y.y0 - x.y1 < x.h * 2.5) { x.t += ", " + y.t; y.t = ""; } });
+  return {title: top ? calm(top.t, W, true).replace(/[.,;:\s-]+$/, "").slice(0, 100) : "", about: one.filter(x => x !== top && x.t).map(x => calm(x.t, W)).filter(x => x.length > 5 && !/\b(for|of|and|the|to|with|by|at|in|on|a|an)$/i.test(x)).map(x => /[.!?:]$/.test(x) ? x : x + ".").join(" ").slice(0, 600)};
+}
+async function readPoster(src) {
+  const im = src instanceof Blob ? await createImageBitmap(src) : src, q = Math.min(2, Math.max(1, 1600 / Math.max(im.width, im.height))), c = document.createElement("canvas"); c.width = Math.round(im.width * q); c.height = Math.round(im.height * q); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+  const [w, W] = [await reader(), await loadWords()]; const look = async () => posterText((await w.recognize(c, {}, {blocks: true, text: true})).data, W), size = x => x.title.length + x.about.length; let best = await look();
+  for (const f of ["grayscale(1) invert(1) contrast(1.6)", "grayscale(1) contrast(2.6) brightness(.75) invert(1)"]) { if (size(best) > 60) break; g.filter = f; g.drawImage(im, 0, 0, c.width, c.height); const x = await look(); if (size(x) > size(best)) best = x; }      // a second look for light words on a photo
+  return best;
+}
 /** Writes a short LinkedIn text from the title and words of the post. Every person gets a different version, with the same hashtags. It states only what the post itself says. */
 function liText(c, d, n) {
   const NAME = {JNNIE:"J.N.N Institute of Engineering", JNNCAS:"J.N.N College of Arts and Science", KJNEC:"K.J.N Educational College"}, G = NAME[c.institution] || "J.N.N Group of Institutions";
-  const none = /^(New (Instagram|YouTube|LinkedIn|X|Facebook) post|Share the newest post on )/i.test(c.title), T = none ? "" : c.title.replace(/#\S+/g, "").trim().replace(/[.\s]+$/, ""), all = (c.title + " " + c.about + " " + (c.media || []).map(m => m.words || "").join(" ")).toLowerCase();
+  const none = /^(New (Instagram|YouTube|LinkedIn|X|Facebook) post|Share the newest post on )/i.test(c.title), T = none ? "" : c.title.replace(/#\S+/g, "").trim().replace(/[.\s]+$/, ""), all = (c.title + " " + c.about).toLowerCase(), low = T.toLowerCase();
   // Every faculty member has a seat number. Seats never share the same opening, middle and closing line, so no two people get the same text.
   const day = [...c.id].reduce((a, x) => (a * 31 + x.charCodeAt(0)) >>> 0, 7), seat = d.seat || 0, A = seat % 8, B = (seat >> 3) % 8, C = ((seat >> 6) + 3 * n) % 10;
   let say = String(c.about || "").replace(/https?:\/\/\S+/g, "").replace(/#\S+/g, "").replace(/([^\s.!?,:;])[ \t]*\n+\s*(?=\S)/g, "$1. ").replace(/\s+/g, " ").trim();
   if (say.length > 320) { const cut = say.slice(0, 320), end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? ")); say = end > 60 ? cut.slice(0, end + 1) : cut.slice(0, cut.lastIndexOf(" ")) + "…"; }
-  const fest = (all.match(/christmas|new year|pongal|diwali|deepavali|onam|ramzan|ramadan|eid|easter|independence day|republic day|teachers'? day|women'?s day|ayudha pooja|vinayagar chaturthi|navaratri|holi\b/) || [""])[0].replace(/(^|\s)\w/g, x => x.toUpperCase());
-  const kind = fest ? "fest" : /admission|apply now|enrol|counsel+ing/.test(all) ? "adm" : /placed|placement|offer letter|winner|\bwon\b|\brank|award|prize|congrat|achiev|accredit|patent/.test(all) ? "win" : /hackathon|workshop|seminar|webinar|conference|symposium|lecture|training|expo|competition|\bfdp\b|ideathon|contest|bootcamp/.test(all) ? "event" : "gen";
+  const fest = (all.match(/\b(christmas|new year|pongal|diwali|deepavali|onam|ramzan|ramadan|eid|easter|independence day|republic day|teachers'? day|women'?s day|ayudha pooja|vinayagar chaturthi|navaratri|holi)\b/) || [""])[0].replace(/(^|\s)\w/g, x => x.toUpperCase());
+  const K = [["book", /\b(e-?books?|books?|textbooks?|magazine|newsletter|journal issue|library)\b/], ["adm", /\badmissions?\b|apply now|\benrol|counsel+ing/], ["win", /\bplaced\b|placements?\b|offer letter|\bwinners?\b|\bwon\b|\brank(s|ed)?\b|\bawards?\b|\bprizes?\b|congrat|achiev|accredit|\bpatents?\b/], ["event", /hackathon|workshop|seminar|webinar|conference|symposium|guest lecture|lecture (series|on|by)|\btraining\b|\bexpo\b|competition|\bfdp\b|ideathon|contest|bootcamp/]], hit = t => (K.find(([, x]) => x.test(t)) || [""])[0];
+  const kind = fest ? "fest" : hit(low) || hit(all) || "gen";                                  // the title decides; the text only if the title says nothing
   const own = NAME[d.profile && d.profile.institution];
   const t = T ? `"${T}"` : `a new post`;
   const first = {
     fest: [`Happy ${fest} to my students, colleagues and friends.`, `Warm ${fest} wishes to everyone in my network.`, `Wishing you and your family a happy ${fest}.`, `${fest} greetings to all my students, past and present.`, `To every student and parent I know: happy ${fest}.`, `It is ${fest}, and I want to send my good wishes to you all.`, `A happy ${fest} to all of you from our campus.`, `My best wishes to you this ${fest}.`],
     adm: [`Do you know a student who is choosing a college now?`, `Parents and students often ask about admissions. This may help.`, `Sharing this for students who are planning their next step.`, `If a student in your family is looking for a college, please show them this.`, `Choosing a college is a big decision. Here is something to look at.`, `For students who finish school this year:`, `A note for parents who are comparing colleges.`, `Admission season brings many questions. Start with this post.`],
+    book: [`Good reading material for students.`, `For students who want to study better:`, `Something useful for your study table.`, `Looking for good reading for your course?`, `New reading from ${G}.`, `If you are preparing for your exams, please look at this.`, `I am glad to share this with students and teachers.`, `Books help long after the class is over.`],
     win: [`Good news from ${G}.`, `I am happy to share this news from ${G}.`, `Congratulations to everyone behind this.`, `This made my day.`, `A proud moment for ${G}.`, `Hard work has paid off here.`, `Some news worth celebrating.`, `Please read this one. It deserves applause.`],
     event: [`Students, please look at this one.`, `Sharing an update for students and colleagues.`, `This may interest students who like to learn outside the classroom.`, `Please pass this on to a student who would like it.`, `Something for your calendar.`, `If you teach or mentor students, this is worth a minute.`, `Looking for a good learning opportunity? Read this.`, `Here is an event I would like my students to know about.`],
     gen: [`An update from ${G}.`, `Sharing this from ${G}.`, `Here is what is new at ${G}.`, `A post from ${G} that I would like you to see.`, `News from our campus.`, `A quick look at what is happening at ${G}.`, `For my students, colleagues and friends:`, `Something from our college today.`]}[kind];
-  const mid = [`${G} has posted ${t}.`, `${G} has shared ${t}.`, `The post from ${G} is ${t}.`, `${t.replace(/^a new/, "A new")} is now on the page of ${G}.`, `You can read ${t} from ${G}.`, `Our college page has ${t}.`, `${G} has put up ${t}.`, `Take a look at ${t} from ${G}.`];
+  const mid = c.platform === "photo" ? [`Please see ${t}.`, `This one is about ${t}.`, `Have a look at ${t}.`, `I am sharing ${t}.`, `Our news today: ${t}.`, `Let me tell you about ${t}.`, `Today's post: ${t}.`, `Here it is: ${t}.`] : [`${G} has posted ${t}.`, `${G} has shared ${t}.`, `The post from ${G} is ${t}.`, `${t.replace(/^a new/, "A new")} is now on the page of ${G}.`, `You can read ${t} from ${G}.`, `Our college page has ${t}.`, `${G} has put up ${t}.`, `Take a look at ${t} from ${G}.`];
   const last = {
     fest: [`Enjoy the day with the people you love.`, `Have a peaceful and happy day.`, `My good wishes to you and your family.`, `May the day bring you rest and joy.`, `Spend some time with your family today.`, `Wishing good health to you and yours.`, `Celebrate safely and happily.`, `Send your wishes in the comments.`, `I hope the day is a happy one for you.`, `Let us share the happiness with others too.`],
     adm: [`Send me a message if you have a question about the college.`, `Please share it with a family that needs it.`, `I am glad to answer questions about the college.`, `Tag a student who should read it.`, `Visit the campus and see it for yourself.`, `Pass it on to someone who is deciding now.`, `Write to me if you want to know more.`, `One share may help a student decide.`, `Parents are welcome to ask questions here.`, `Please keep it for a student you know.`],
+    book: [`Please tell a student who may need it.`, `Share it with your class.`, `Which subject would you like to read first?`, `Tell me what you think after reading.`, `Pass it on to someone who is studying these subjects.`, `Teachers, please share it with your students.`, `I hope it helps you in your studies.`, `Save it for your next semester.`, `Do share it with your study group.`, `Your feedback will help the authors.`],
     win: [`Well done to the whole team.`, `Please join me in congratulating them.`, `Leave a word of congratulations for them.`, `I wish them many more such days.`, `A like from you will make them happy.`, `Students, let this encourage you.`, `They have earned it.`, `Please share it so that more people see their work.`, `My warm congratulations to all of them.`, `Thank you to everyone who supported them.`],
     event: [`Please share it with your students and friends.`, `Tag a student who should see it.`, `Who among your students would like this?`, `Tell your class about it.`, `Send it to a student group you are part of.`, `Students, talk to your friends and decide together.`, `A share from you may reach the right student.`, `Ask me if you need more details.`, `Please help us reach more students.`, `Keep the details with you.`],
     gen: [`Please have a look and share it.`, `Your like and share will help it reach more students.`, `Tell me what you think of it.`, `Follow the page for more such updates.`, `I would like to hear your views in the comments.`, `Please pass it on to a friend.`, `Do share it with students you know.`, `Leave a comment if you like it.`, `Your support means a lot to our students.`, `Thank you for reading.`]}[kind];
-  const lead = ["", "The details:", "In short:", "What you should know:", "From the post:"][(B + 2 * A + n) % 5], parts = say.match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g) || [], M = mid[(A + B + day) % 8], own2 = own && d.profile.dept ? (d.profile.dept === "Education" ? "I teach at " + own + "." : ["I work with the ", "I am part of the ", "Greetings from the "][(A + B) % 3] + d.profile.dept + " department at " + own + ".") : "";
+  const lead = ["", "The details:", "In short:", "What you should know:", "From the post:"][(B + 2 * A + n) % 5], parts = sentences(say), M = mid[(A + B + day) % 8], own2 = own && d.profile.dept ? (d.profile.dept === "Education" ? "I teach at " + own + "." : ["I work with the ", "I am part of the ", "Greetings from the "][(A + B) % 3] + d.profile.dept + " department at " + own + ".") : "";
   const body = !say ? M : [`${M} ${say}`, `${M}\n\n${lead ? lead + " " : ""}${say}`, `${say}\n\n${M}`, parts.length > 1 ? `${M}\n\n${lead ? lead + "\n" : ""}${parts.map(x => "• " + x.trim()).join("\n")}` : `${M}\n\n${lead ? lead + " " : ""}${say}`][(A + B + n) % 4];
   const link = c.platform === "photo" ? "" : c.asset, end = last[(C + 3 * A + 5 * B) % 10], me = kind === "fest" || kind === "win" ? 2 : (A + 2 * B + n) % 3;
   return [first[(A + day + n) % 8] + (me === 0 && own2 ? " " + own2 : ""), body, (me === 1 && own2 ? own2 + " " : "") + end, link, hashTags(c, all, kind, fest).join(" ")].filter(Boolean).join("\n\n");
@@ -397,8 +450,8 @@ async function facultyHome() {
     </div></div>
     ${dl && ds ? "" : `<div class="proof"><b>Send your proof</b><div class="grid3" style="grid-template-columns:1.3fr 1fr auto;align-items:end;margin-top:8px">
       <label><div class="small muted">Link of your LinkedIn post or comment</div><input class="ctl li" style="width:100%" inputmode="url" autocomplete="off" placeholder="In LinkedIn: three dots, Copy link to post"></label>
-      <label class="drop"><input type="file" class="shot" accept="image/*" hidden><span class="dt">Tap to add your Status screenshot</span></label>
-      <button class="btn send">Send proof</button></div><div class="msg pm"></div><div class="muted small">Send the original screenshot from today. The website checks the picture at once. It refuses old photos, repeated photos and pictures that do not show this post.</div></div>`}</div>`; };
+      <label class="drop"><input type="file" class="shot" accept="image/*" hidden><span class="dt">Tap to choose your Status screenshot<br><span class="small">or paste it here (Ctrl + V)</span></span></label>
+      <div class="row"><button class="btn ghost ps1">Paste screenshot</button><button class="btn send">Send proof</button></div></div><div class="msg pm"></div><div class="muted small">Send the original screenshot from today. The website checks the picture at once. It refuses old photos, repeated photos and pictures that do not show this post.</div></div>`}</div>`; };
   const when = c => [(c.li_info || {}).sent || "", (c.st_info || {}).sent || ""].sort().pop() || "", n30 = d.creatives.length;
   $("#view").innerHTML = `<div class="kpis three" style="grid-template-columns:repeat(3,1fr)"><div class="kpi${live.length ? " hl" : ""}"><b>${live.length}</b><span>Tasks to do now</span></div><div class="kpi${live.length ? "" : " hl"}"><b>${fin.length}</b><span>Finished tasks</span></div><div class="kpi"><b>${rest.length + picked.length}</b><span>Not finished in time</span></div></div>
     ${live.length ? `<h2 style="margin:0 0 12px">Your tasks</h2>` : `<div class="card" id="allDone"><h3 style="margin:0">${rest.length || picked.length ? "No task is open today." : "All tasks are finished. Thank you!"}</h3><div class="muted" style="margin-top:4px">New college posts appear here as your next tasks.</div></div>`}
@@ -425,12 +478,13 @@ async function facultyHome() {
     if (q(".mbox")) mediaBox(q(".mbox"), c);
     q(".wab").onclick = () => wentToWhatsApp(() => countShare(el.dataset.id));
     if (!q(".send")) return;
-    q(".shot").onchange = async e => { const f = e.target.files[0]; if (!f) return; q(".dt").textContent = "Reading the photo…";
+    if (q(".shot")) { el.takePhoto = f => take(f, true); q(".shot").onchange = e => take(e.target.files[0]); q(".ps1").onclick = async () => { const m = q(".pm"), f = await clipPhoto(); if (f instanceof Blob) take(f, true); else { m.className = "msg pm err"; m.textContent = f; } }; }
+    const take = async (f, pasted) => { if (!f) return; q(".dt").textContent = "Reading the photo…";
       try { const about = await aboutPhoto(f); const small = await shrink(f); q(".dt").textContent = "Checking that it is a college post…"; q(".send").disabled = true;
         const [words, match] = await Promise.all([readWords(f, c.title), matchTask(f, c)]), facts = Object.assign({}, about, {words, match, mime: small.mime});
         shot = Object.assign(small, facts);
         const v = (await api("submit_proof", {creative_id: el.dataset.id, screenshot: facts, dry: true})).statuses[0], bad = v.status === "flagged";      // the same check as on sending, but nothing is saved
-        q(".drop").classList.toggle("has", !bad); q(".dt").textContent = (bad ? "⚠ " : "✓ ") + f.name + (about.taken ? `, dated ${about.taken}` : "");
+        q(".drop").classList.toggle("has", !bad); q(".dt").textContent = (bad ? "⚠ " : "✓ ") + (pasted ? "Pasted screenshot" : f.name) + (about.taken ? `, dated ${about.taken}` : "");
         const m = q(".pm"); m.className = "msg pm " + (bad ? "err" : "okm"); m.textContent = bad ? v.flag + " This photo cannot be accepted. Please choose the screenshot of today's Status." : v.status === "accepted" ? "This is the right photo. It will be accepted at once." : "You can send this photo. The PR desk will look at it. " + v.flag;
         if (bad) shot = null; }
       catch (x) { shot = null; q(".drop").classList.remove("has"); q(".dt").textContent = "Tap to choose another photo"; const m = q(".pm"); m.className = "msg pm err"; m.textContent = /already sent/.test(x.message) ? x.message + "." : "This photo could not be checked. Please try again."; }
@@ -442,6 +496,22 @@ async function facultyHome() {
       catch (e) { m.className = "msg pm err"; m.textContent = e.message; q(".send").disabled = false; } };
   });
 }
+/* ---------- paste a screenshot, so that nobody has to save it first ---------- */
+/** The picture that was copied last. Gives the picture, or a sentence that says what to do. */
+async function clipPhoto() {
+  const help = "No screenshot is copied yet. Take the screenshot, choose Copy, then come back and tap Paste screenshot.";
+  if (!navigator.clipboard || !navigator.clipboard.read) return "This browser cannot paste with a button. Please press Ctrl + V, or tap the box and choose the screenshot.";
+  try { for (const it of await navigator.clipboard.read()) { const t = it.types.find(x => /^image\//.test(x)); if (t) return new File([await it.getType(t)], "screenshot.png", {type: t, lastModified: Date.now()}); } return help; }
+  catch (e) { return e.name === "NotAllowedError" ? "Please allow pasting when the browser asks, then tap Paste screenshot again. You can also press Ctrl + V." : help; }
+}
+let lastCard = null; document.addEventListener("pointerdown", e => { const c = e.target.closest && e.target.closest(".tcard"); if (c) lastCard = c; }, true);
+document.addEventListener("paste", e => {
+  const f = [...(e.clipboardData ? e.clipboardData.files : [])].find(x => /^image\//.test(x.type)); if (!f) return;
+  const F = $("#cF"); if (F) { if ($("#cK").value === "video") return; e.preventDefault(); const d = new DataTransfer(); d.items.add(new File([f], "pasted photo.png", {type: f.type})); F.files = d.files; F.onchange(); return; }
+  const C = [...document.querySelectorAll(".tcard")].filter(c => c.takePhoto); if (!C.length) return; e.preventDefault();
+  const mid = c => { const b = c.querySelector(".drop").getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - innerHeight / 2); }, c = C.includes(lastCard) ? lastCard : C.sort((a, b) => mid(a) - mid(b))[0];      // the task used last, or the one in the middle of the screen
+  c.querySelector(".drop").scrollIntoView({block: "center"}); c.takePhoto(new File([f], "screenshot.png", {type: f.type, lastModified: Date.now()}));
+});
 /* ---------- photos and videos that faculty put on WhatsApp ---------- */
 const MEDIA = {}, PIECE = 3 * 1024 * 1024;
 /** Loads a photo or video of a task in pieces and keeps it while the page is open. */
@@ -699,17 +769,19 @@ function creativesView() {
     <div class="card"><h3>Current tasks</h3>${now.length ? table(now, true) : `<div class="empty">No task for today or later.</div>`}</div>
     <div class="card"><h3>Finished tasks</h3><div class="sub">A task moves here when everyone has finished it, or when its day is over.</div>${old.length ? table(old, false) : `<div class="empty">None yet.</div>`}</div>`;
   const m = $("#cMsg"), say = (t, c = "") => { m.className = "msg " + c; m.textContent = t; }, k = () => $("#cK").value, media = () => k() === "photo" || k() === "video"; let made = "", auto = {};
-  const face = () => { $("#cL").hidden = media(); $("#cL").placeholder = {instagram:"Paste the Instagram link, e.g. https://www.instagram.com/p/…", linkedin:"Paste the LinkedIn link: three dots, Copy link to post", other:"Paste the link"}[k()] || ""; $("#cF").accept = k() === "photo" ? IMG : k() === "video" ? VID : IMG + "," + VID; $("#cFt").textContent = [...$("#cF").files].map(f => f.name).join(", ") || {photo:"Tap to choose the photos", video:"Tap to choose the video (up to 45 MB)"}[k()] || "Add photos or a video for WhatsApp (optional)"; $("#cF").parentElement.classList.toggle("has", $("#cF").files.length > 0); };
-  $("#cK").onchange = () => { $("#cF").value = ""; say(""); face(); }; face();
+  const face = () => { $("#cL").hidden = media(); $("#cL").placeholder = {instagram:"Paste the Instagram link, e.g. https://www.instagram.com/p/…", linkedin:"Paste the LinkedIn link: three dots, Copy link to post", other:"Paste the link"}[k()] || ""; $("#cF").accept = k() === "photo" ? IMG : k() === "video" ? VID : IMG + "," + VID; $("#cFt").textContent = [...$("#cF").files].map(f => f.name).join(", ") || {photo:"Tap to choose the photos, or paste a photo here (Ctrl + V)", video:"Tap to choose the video (up to 45 MB)"}[k()] || "Add photos or a video for WhatsApp (optional). You can also paste a photo."; $("#cF").parentElement.classList.toggle("has", $("#cF").files.length > 0); };
+  $("#cK").onchange = () => { $("#cF").value = ""; $("#cAdd").disabled = false; say(""); face(); }; face();
   $("#cF").onchange = async () => { face(); const L = [...$("#cF").files], bad = pickOk(L); if (bad) return say(bad, "err"); if (!L.length) return say("");
-    say(`Reading the words in the ${/^image/.test(L[0].type) ? "photo" : "video"}…`); const pic = L.find(f => /^image/.test(f.type)), t = await (pic ? readWords(pic) : videoWords(L[0])).catch(() => ""), w = cleanWords(t); if (!$("#cA") || $("#cF").files[0] !== L[0]) return;
-    const head = w.find(x => x.split(" ").length > 1 && !/institute|college|autonomous|affiliated|approved|accredit|www|@|\d{5}/i.test(x)), put = (s, v) => { if (v && (!$(s).value.trim() || $(s).value === auto[s])) $(s).value = auto[s] = v; };
-    put("#cA", w.filter(x => x !== head && !/^[^a-z]*(institute|college|institutions)\b|^J\.?\s?N\.?\s?N|^K\.?\s?J\.?\s?N|autonomous|affiliated|approved by|accredit/i.test(x)).join("\n").slice(0, 600)); put("#cTitle", (head || "").slice(0, 90));
-    say(w.length ? "The words are filled in. Please correct them, because the LinkedIn text and hashtags are made from them." : "No words could be read. Please type the title and what it shows."); };
+    say(`Reading the words in the ${/^image/.test(L[0].type) ? "photo" : "video"}…`); $("#cAdd").disabled = true; const pic = L.find(f => /^image/.test(f.type)), t = await Promise.race([pic ? readPoster(pic) : videoWords(L[0]), new Promise(ok => setTimeout(ok, 60000))]).catch(() => null) || {title: "", about: ""}; if (!$("#cA") || $("#cF").files[0] !== L[0]) return; $("#cAdd").disabled = false;
+    const put = (s, v) => { if (!$(s).value.trim() || $(s).value === auto[s]) $(s).value = auto[s] = v; };
+    put("#cA", t.about); put("#cTitle", t.title);
+    say(t.title ? "The title and text are filled in from the clear words of the photo. Please read them once and correct them." : "No clear words were found. Please type the title and two or three lines about it.", t.title ? "okm" : ""); };
   $("#cSee").onclick = () => { const c = {id: $("#cId").value || "sample", title: $("#cTitle").value.trim(), about: $("#cA").value, institution: $("#cInst").value, platform: media() ? "photo" : k(), asset: $("#cL").value.trim(), media: []}; if (!c.title) return say("Type the title first.", "err"); say("");
     const F = DASH.faculty.filter(f => c.institution === "ALL" || f.institution === c.institution).slice(0, 3), who = F.length ? F : [{name:"Faculty 1"},{name:"Faculty 2"},{name:"Faculty 3"}];
     $("#cEx").innerHTML = `<div class="muted small" style="margin:12px 0 6px">Every faculty member gets a different text with the same hashtags. Examples:</div><div class="grid3">${who.map((f, i) => `<div class="mbox" style="margin:0"><b>${esc(f.name)}</b><div class="small ex" style="white-space:pre-line;overflow-wrap:anywhere;margin-top:6px">${esc(liText(c, {seat: i * 9 + 1, profile: {dept: f.dept, institution: f.institution}}, 0))}</div></div>`).join("")}</div>`; };
-  $("#cAdd").onclick = async () => { const files = [...$("#cF").files], bad = pickOk(files); if (bad) return say(bad, "err"); if (media() && !files.length) return say(`Please choose the ${k()} first.`, "err"); $("#rel").inert = true; say("Saving…");
+  $("#cAdd").onclick = async () => { const files = [...$("#cF").files], bad = pickOk(files); if (bad) return say(bad, "err"); if (media() && !files.length) return say(`Please choose the ${k()} first.`, "err");
+    const odd = made ? [] : oddWords($("#cTitle").value + " " + $("#cA").value, await loadWords()).filter(w => !/^[A-Z][a-z]{2,}$/.test(w) || !/[aeiouy]/i.test(w)), key = odd.join(); if (odd.length && $("#cAdd").dataset.ok !== key) { $("#cAdd").dataset.ok = key; return say(`Please check these words: ${odd.slice(0, 8).join(", ")}. Correct them if they are wrong. If they are right, such as a person's name, press Release again.`, "err"); }
+    $("#rel").inert = true; say("Saving…");
     try { let x = {}; if (!made) { x = await api("release", {kind: k(), link: $("#cL").value.trim(), title: $("#cTitle").value.trim(), about: $("#cA").value, institution: $("#cInst").value, date: $("#cDate").value, id: $("#cId").value.trim(), with_files: files.length > 0}); if (files.length) made = x.id; }
       if (files.length) { await saveMedia(made, files, t => say(t)); say("Telling the faculty…"); x.mailed = (await api("tell_posts", {ids: [made]})).mailed; made = ""; }
       toast("Released" + (x.mailed ? `. ${x.mailed} emails sent` : ". The faculty can see it now")); await loadDash(true); creativesView(); }
@@ -720,9 +792,10 @@ function creativesView() {
 async function videoWords(f) {
   const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = URL.createObjectURL(f);
   await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = no; setTimeout(no, 15000); });
-  const w = await reader(), q = Math.min(1, 1400 / v.videoWidth), c = document.createElement("canvas"); c.width = Math.round(v.videoWidth * q); c.height = Math.round(v.videoHeight * q); let out = "";
-  for (const p of [.1, .35, .6, .9]) { await new Promise((ok, no) => { v.onseeked = ok; setTimeout(no, 8000); v.currentTime = v.duration * p; }); c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); out += "\n" + (await w.recognize(c)).data.text; }
-  URL.revokeObjectURL(v.src); return out;
+  const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight; const got = [];
+  for (const p of [.1, .35, .6, .9]) { await new Promise((ok, no) => { v.onseeked = ok; setTimeout(no, 8000); v.currentTime = v.duration * p; }); c.getContext("2d").drawImage(v, 0, 0); got.push(await readPoster(c)); }
+  URL.revokeObjectURL(v.src); const title = (got.find(x => x.title) || {title: ""}).title, seen = new Set([title.toLowerCase() + "."]);
+  return {title, about: sentences(got.map(x => (x.title && x.title !== title ? x.title + ". " : "") + x.about).join(" ")).filter(x => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).join(" ").slice(0, 600)};
 }
 function peopleView() {
   const U = DASH.users || [], R = DASH.registrations || [];
