@@ -391,7 +391,7 @@ function readPost_(url) {
     const h = page_('https://www.instagram.com/' + (m[1] === 'p' ? 'p' : 'reel') + '/' + m[2] + '/embed/captioned/'); if (!h) return out;
     out.from = plain_((h.match(/class="UsernameText"[^>]*>([^<]*)/) || [])[1] || ''); out.ours = ours_(out.from);
     out.caption = plain_(((h.match(/class="Caption"[^>]*>([\s\S]*?)<div class="(?:CaptionComments|Footer|SocialProof)/) || [])[1] || '').replace(/<a class="CaptionUsername"[\s\S]*?<\/a>/, '')).replace(/^\s*[\w.]+\s*\n/, '').trim();
-    const t = h.replace(/\\+\//g, '/').replace(/\\+"/g, '"').replace(/\\+u0026/g, '&'), at = t.indexOf('"edge_sidecar_to_children"'), re = /"(display_url|video_url)":"(https:[^"]+)"/g;
+    const t = h.replace(/\\+\//g, '/').replace(/\\+"/g, '"').replace(/\\+u00([0-9a-f]{2})/gi, (m, x) => String.fromCharCode(parseInt(x, 16))), at = t.indexOf('"edge_sidecar_to_children"'), re = /"(display_url|video_url)":"(https:[^"]+)"/g;
     if (at > 0) { const part = t.slice(at); let x; while ((x = re.exec(part)) && out.files.length < 7) { if (x[1] === 'display_url') out.files.push({ url: x[2], kind: 'photo' }); else if (out.files.length) out.files[out.files.length - 1] = { url: x[2], kind: 'video' }; } out.files = out.files.slice(0, 6); }
     else {
       const v = t.match(/"video_url":"(https:[^"]+)"/), img = (h.match(/class="EmbeddedMediaImage"[\s\S]*?>/) || [''])[0], set = (img.match(/https:[^,\s"]+\s+1080w/) || [''])[0].replace(/\s+1080w/, ''), one = plain_(set || (img.match(/src="([^"]+)"/) || [])[1] || '');
