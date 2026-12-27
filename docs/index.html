@@ -105,6 +105,7 @@ footer{color:var(--muted);font-size:13px;padding:30px 0;text-align:center}
 @media (max-width:900px){.hero .wrap,.cr{grid-template-columns:1fr}.grid3,.grid4{grid-template-columns:1fr 1fr}.kpis{grid-template-columns:repeat(2,1fr)}.hero h1{font-size:34px}.top .user .nm,.top .user .rl{display:none}}
 @media (max-width:700px){.cr{grid-template-columns:minmax(0,1fr)!important}.share{flex-wrap:wrap}.share .ctl{flex:1 1 100%}.task .what{min-width:0}.proof .btn.send{width:100%}.grid3{grid-template-columns:minmax(0,1fr)!important}.minilogos{justify-content:center}.minilogos img{height:32px}.feeds,.reg .two{grid-template-columns:1fr}.user{gap:6px}.user img{display:none}.brand span:last-child{display:none}select.role{max-width:150px}}
 @media (max-width:560px){.grid3,.grid4{grid-template-columns:1fr}}
+@media (pointer:coarse){input,select,textarea,.ctl{font-size:16px!important}}
 @media (max-width:760px){
   input,select,textarea,.ctl{font-size:16px!important}                       /* smaller text makes iPhones zoom in */
   .btn,.btn.sm{min-height:44px;display:inline-flex;align-items:center;justify-content:center}.btn[hidden],.sentq[hidden]{display:none}.row>.btn.sm{flex-shrink:0;white-space:nowrap}
@@ -115,7 +116,7 @@ footer{color:var(--muted);font-size:13px;padding:30px 0;text-align:center}
   .tcard .cr{display:flex;flex-direction:column;align-items:stretch;gap:0}.tcard .cr>div{display:contents}.tcard .cr>div:first-child>:nth-child(-n+2){order:-2}.tcard .cr>div:nth-child(2)>*{order:-1}.tcard .share .btn,.tcard .share~.row .btn,.mbox .btn{flex:1 1 auto}.lt~.row .btn{flex:1 1 45%}
   .tcard .task{padding:10px 12px}.drop{padding:20px 12px;font-size:16px}.btn.send{min-height:50px;font-size:17px}
   .kpis{grid-template-columns:1fr 1fr!important}.kpis.three{grid-template-columns:repeat(3,1fr)!important;gap:8px}.three .kpi{padding:12px}.thumbs img{height:200px}
-  .stack,.stack tbody,.stack tr,.stack td{display:block;width:100%}.stack tr:has(>th){display:none}.stack,table.wide.stack{font-size:15px;min-width:0!important;table-layout:auto}
+  .stack,.stack tbody,.stack tr,.stack td{display:block;width:100%}.stack tr.hd{display:none}.stack,table.wide.stack{font-size:15px;min-width:0!important;table-layout:auto}
   .stack tr:not([hidden]){border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 12px;background:#fff}.stack tr[hidden]{display:none}
   .stack td{border:0;padding:6px 0;display:flex;gap:12px;justify-content:space-between;align-items:flex-start;text-align:right;overflow-wrap:anywhere}.stack td.n{text-align:right}
   .stack td[data-l]:not([data-l=""])::before{content:attr(data-l);color:var(--muted);font-size:13px;text-align:left;flex:0 0 38%}
@@ -152,8 +153,20 @@ footer{color:var(--muted);font-size:13px;padding:30px 0;text-align:center}
     </div>
     <div class="signin-card">
       <h3>Sign in</h3>
-      <p>Use your college Google account: @jnn.edu.in, @jnncollege.edu.in or @kjnec.in. First time here? Sign in and fill in a short registration form.</p>
+      <p>Use your college account: @jnn.edu.in, @jnncollege.edu.in or @kjnec.in. First time here? Sign in and fill in a short registration form.</p>
       <div id="gbtn"></div>
+      <button type="button" class="btn ghost" id="mOpen" style="width:100%;max-width:300px;margin-top:12px">Sign in with a code by email</button>
+      <div class="small muted" id="mWhy" style="margin-top:6px">Use this if the Google button does not open in your browser.</div>
+      <form id="mForm" hidden style="margin-top:12px" novalidate>
+        <label class="small" for="mMail">Your college email address</label>
+        <input class="ctl" id="mMail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="name@jnn.edu.in" style="width:100%;margin:4px 0 10px">
+        <div id="mStep2" hidden><label class="small" for="mCode">The 6-digit code from the email</label>
+          <input class="ctl" id="mCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" style="width:100%;margin:4px 0 10px;letter-spacing:3px">
+          <label class="small" style="display:flex;gap:8px;align-items:flex-start;margin-bottom:12px"><input type="checkbox" id="mKeep" style="margin-top:3px"><span>This is my own phone or laptop. Do not ask for a code here for 30 days.</span></label></div>
+        <button class="btn" id="mGo" style="width:100%">Send me the code</button>
+        <button type="button" class="btn ghost" id="mAgain" hidden style="width:100%;margin-top:8px">Send a new code</button>
+      </form>
+      <button type="button" class="btn" id="mBack" hidden style="width:100%;margin-top:12px"></button>
       <div id="signinErr" class="msg err"></div>
       <div class="note">The site never sees your password. For safety you are signed out after 5 minutes without activity.</div>
     </div>
@@ -204,8 +217,15 @@ const ACTS = {
   principal:["Spoke to the HoD","Reminded the HoD in writing","Spoke to the faculty member","Escalated to the management","Other"],
   admin:["Spoke to the Principal","Spoke to the HoD","Instruction given","Other"]
 };
+/* ---------- older browsers: small stand-ins, used only when the browser lacks them ---------- */
+const SS = (() => { try { sessionStorage.setItem("jnn_t", 1); sessionStorage.removeItem("jnn_t"); return sessionStorage; } catch (e) { const m = {}; return {getItem: k => k in m ? m[k] : null, setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; }}; } })();
+if (!Object.fromEntries) Object.fromEntries = l => { const o = {}; for (const x of l) o[x[0]] = x[1]; return o; };
+if (!String.prototype.matchAll) String.prototype.matchAll = function (re) { const out = [], x = new RegExp(re.source, re.flags); let m; while ((m = x.exec(this))) { out.push(m); if (!m[0]) x.lastIndex++; } return out; };
+if (!Element.prototype.replaceChildren) Element.prototype.replaceChildren = function () { this.innerHTML = ""; this.append.apply(this, arguments); };
+if (!window.createImageBitmap) window.createImageBitmap = src => new Promise((ok, no) => { if (!(src instanceof Blob)) return ok(src); const i = new Image(), u = URL.createObjectURL(src); i.onload = () => { const c = document.createElement("canvas"); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext("2d").drawImage(i, 0, 0); URL.revokeObjectURL(u); ok(c); }; i.onerror = () => no(new Error("This picture could not be opened.")); i.src = u; });
+if (!navigator.clipboard) try { Object.defineProperty(navigator, "clipboard", {configurable: true, value: {writeText: t => new Promise((ok, no) => { const a = document.createElement("textarea"); a.value = t; a.style.cssText = "position:fixed;top:0;opacity:0"; document.body.appendChild(a); a.focus(); a.select(); const y = document.execCommand("copy"); a.remove(); y ? ok() : no(new Error("copy")); })}}); } catch (e) {}
 const $ = s => document.querySelector(s);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let TOKEN = null, ME = null, AS = null, TAB = null, INST = {};
 
 /* ---------- logos: built-in copies if a college site does not answer ---------- */
@@ -226,32 +246,50 @@ async function initSignIn() {
   let cfg = {};
   try { cfg = await fetch(API + "?action=config").then(r => r.json()); } catch (e) {}
   INST = cfg.institutions || {};
-  const last = Number(sessionStorage.getItem("jnn_seen") || 0);
-  if (last && Date.now() - last >= IDLE) { sessionStorage.removeItem("jnn_tok"); sessionStorage.removeItem("jnn_seen"); $("#signinErr").textContent = "You were signed out after 5 minutes without activity."; }
-  const saved = sessionStorage.getItem("jnn_tok");
+  const last = Number(SS.getItem("jnn_seen") || 0);
+  if (last && Date.now() - last >= IDLE) { SS.removeItem("jnn_tok"); SS.removeItem("jnn_seen"); $("#signinErr").textContent = "You were signed out after 5 minutes without activity."; }
+  const saved = SS.getItem("jnn_tok");
   if (saved && JSON.parse(atob(saved.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).exp * 1000 > Date.now() + 60000) { TOKEN = saved; touch(true); return start(); }
-  if (!cfg.clientId) { $("#signinErr").textContent = "Google sign-in is being set up. Please try again later."; return; }
-  const ready = () => {
-    google.accounts.id.initialize({client_id: cfg.clientId, callback: onCred, ux_mode: "popup", auto_select: false});
-    google.accounts.id.renderButton($("#gbtn"), {theme:"outline", size:"large", text:"signin_with", shape:"pill", width: 300});
+  mailSignIn();
+  if (!cfg.clientId) { $("#gbtn").hidden = true; $("#mWhy").textContent = navigator.onLine === false ? "You seem to be offline." : ""; return; }
+  let n = 0; const ready = () => {
+    if (!(window.google && google.accounts)) { if (++n < 40) return setTimeout(ready, 250); $("#gbtn").hidden = true; $("#mWhy").textContent = "The Google button does not work in this browser, so sign in with a code."; return $("#mOpen").click(); }
+    try { google.accounts.id.initialize({client_id: cfg.clientId, callback: onCred, ux_mode: "popup", auto_select: false, itp_support: true});
+      google.accounts.id.renderButton($("#gbtn"), {theme:"outline", size:"large", text:"signin_with", shape:"pill", width: Math.min(300, $("#gbtn").clientWidth || 300)}); } catch (e) { $("#gbtn").hidden = true; }
   };
-  if (window.google && google.accounts) ready(); else window.addEventListener("load", ready);
+  // pages opened inside WhatsApp, LinkedIn and similar apps, and some phone makers' browsers: Google refuses or the window cannot open
+  if (/; wv\)|FBAN|FBAV|Instagram|LinkedInApp|HeyTap|OppoBrowser|OPPO.*Browser|VivoBrowser|MiuiBrowser|UCBrowser|HuaweiBrowser|RealmeBrowser/i.test(navigator.userAgent) && $("#mForm").hidden && $("#mBack").hidden) $("#mOpen").click();
+  ready();
 }
-function onCred(resp) { $("#signinErr").textContent = ""; touch(true); TOKEN = resp.credential; sessionStorage.setItem("jnn_tok", TOKEN); start(); }
+/** Sign-in with a code sent to the college email address. Needs no other window, so it works in every browser. */
+const dev = v => { try { if (v === undefined) return JSON.parse(localStorage.getItem("jnn_dev") || "null"); if (v) localStorage.setItem("jnn_dev", JSON.stringify(v)); else localStorage.removeItem("jnn_dev"); } catch (e) {} return null; };
+function mailSignIn() {
+  const say = (t, ok) => { const m = $("#signinErr"); m.className = "msg " + (ok ? "okm" : "err"); m.textContent = t; }, back = dev(), step = two => { $("#mStep2").hidden = !two; $("#mAgain").hidden = !two; $("#mMail").readOnly = two; $("#mGo").textContent = two ? "Sign in" : "Send me the code"; };
+  const busy = async (b, f) => { const t = b.textContent; b.disabled = true; b.textContent = "Please wait…"; try { await f(); } catch (e) { say(/fetch|network|load failed/i.test(e.message) ? "No internet connection. Please try again." : e.message); } b.disabled = false; if (b.textContent === "Please wait…") b.textContent = t; };
+  step(false); $("#mCode").value = ""; $("#mKeep").checked = false;
+  $("#mBack").hidden = !back; if (back) { $("#mBack").textContent = "Continue as " + back.email; $("#mBack").onclick = () => busy($("#mBack"), async () => { try { onCred({credential: (await api("code_device", {device: back.key})).token}); } catch (e) { if (/code again/.test(e.message)) { dev(null); $("#mBack").hidden = true; $("#mForm").hidden = false; $("#mMail").value = back.email; } throw e; } }); }
+  $("#mOpen").onclick = () => { $("#mForm").hidden = false; $("#mOpen").hidden = true; };
+  const send = async () => { const m = $("#mMail").value.trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(m)) return say("Please type your full college email address."); $("#mMail").value = m; await api("code_send", {email: m}); step(true); say("A code was sent to " + m + ". It works for 10 minutes. If it is not in the inbox, look in Spam.", true); $("#mCode").value = ""; $("#mCode").focus(); };
+  $("#mAgain").onclick = () => busy($("#mAgain"), send);
+  $("#mMail").onclick = () => { if ($("#mMail").readOnly) { step(false); say(""); } };
+  $("#mForm").onsubmit = ev => { ev.preventDefault(); busy($("#mGo"), async () => { if ($("#mStep2").hidden) return send(); const code = $("#mCode").value.replace(/\D/g, ""), keep = $("#mKeep").checked, m = $("#mMail").value; if (code.length !== 6) return say("Please type the 6 digits from the email.");
+    const x = await api("code_check", {email: m, code, keep}); if (x.device) dev({email: m, key: x.device}); step(false); onCred({credential: x.token}); }); };
+}
+function onCred(resp) { $("#signinErr").textContent = ""; touch(true); TOKEN = resp.credential; SS.setItem("jnn_tok", TOKEN); start(); }
 function signOut(why) {
-  sessionStorage.removeItem("jnn_tok"); sessionStorage.removeItem("jnn_seen"); TOKEN = null; ME = null; DASH = null;
+  SS.removeItem("jnn_tok"); SS.removeItem("jnn_seen"); TOKEN = null; ME = null; DASH = null;
   if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
   $("#view").innerHTML = ""; $("#tabs").innerHTML = ""; $("#idle").hidden = true;   // nothing stays on screen
   $("#app").hidden = true; $("#userbox").hidden = true; $("#landing").hidden = false;
-  $("#signinErr").textContent = why || "You are signed out."; window.scrollTo(0, 0);
+  $("#signinErr").className = "msg err"; $("#signinErr").textContent = why || "You are signed out."; window.scrollTo(0, 0);
   initSignIn();
 }
-$("#signout").onclick = () => signOut();
+$("#signout").onclick = () => { dev(null); signOut(); };
 
 /* ---------- signed out after 5 minutes without activity ---------- */
 const IDLE = 5 * 60e3, WARN = 60e3;
 let SEEN = Date.now();
-function touch(force) { const n = Date.now(); if (!force && (!TOKEN || n - SEEN >= IDLE)) return; if (force || n - SEEN > 2000) { SEEN = n; try { sessionStorage.setItem("jnn_seen", n); } catch (e) {} } $("#idle").hidden = true; }
+function touch(force) { const n = Date.now(); if (!force && (!TOKEN || n - SEEN >= IDLE)) return; if (force || n - SEEN > 2000) { SEEN = n; try { SS.setItem("jnn_seen", n); } catch (e) {} } $("#idle").hidden = true; }
 function idleCheck() {
   if (!TOKEN) return;
   const left = IDLE - (Date.now() - SEEN);
@@ -267,7 +305,7 @@ async function start() {
   $("#view").innerHTML = `<div class="loading"><div class="spin"></div>Signing you in…</div>`;
   let who;
   try { who = await api("me"); ME = who.me; if (who.institutions) INST = who.institutions; }
-  catch (e) { TOKEN = null; $("#userbox").hidden = true; $("#landing").hidden = false; $("#app").hidden = true; $("#signinErr").textContent = e.message; sessionStorage.removeItem("jnn_tok"); return; }
+  catch (e) { TOKEN = null; $("#userbox").hidden = true; $("#landing").hidden = false; $("#app").hidden = true; $("#signinErr").textContent = e.message; SS.removeItem("jnn_tok"); return; }
   if (!ME) return registerView(who);
   const order = ["admin","principal","hod","faculty"];
   ME.roles.sort((a,b) => order.indexOf(a.role) - order.indexOf(b.role));
@@ -462,7 +500,7 @@ async function facultyHome() {
     ${list.map(card).join("")}
     <div class="card" id="fin"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Completed tasks</h3>${fin.length ? `<button class="btn ghost sm" id="rep">Download my report</button>` : ""}</div><div class="sub" style="margin:4px 0 12px">A task moves here by itself when your proofs are in. It shows Completed when they are verified. You need not do it again.</div>${fin.length ? `<table><tr><th>Date</th><th>Post</th><th>LinkedIn</th><th>WhatsApp share</th><th>WhatsApp Status</th><th>Finished on</th><th>Result</th></tr>${fin.map(c => `<tr><td>${esc(c.date)}</td><td>${esc(c.title)}</td><td>${chip(c.linkedin)}</td><td><span class="chip complete">Done</span></td><td>${c.platform === "linkedin" ? `<span class="muted">Not needed</span>` : chip(c.wa_status)}</td><td class="small">${esc(when(c))}</td><td>${rchip(c)}</td></tr>`).join("")}</table>` : `<div class="empty">Nothing here yet.</div>`}</div>
     ${rest.length ? `<div class="card"><h3>Not completed</h3><div class="sub">A task is open until 2 days after its date. After that it is closed and stays here.</div><table><tr><th>Date</th><th>Post</th><th>LinkedIn</th><th>WhatsApp share</th><th>WhatsApp Status</th><th>Result</th></tr>${rest.map(c => `<tr><td>${esc(c.date)}</td><td>${esc(c.title)}</td><td>${chip(c.linkedin)}</td><td>${waDone(c) ? `<span class="chip complete">Done</span>` : `<span class="chip missing">Not yet</span>`}</td><td>${c.platform === "linkedin" ? `<span class="muted">Not needed</span>` : chip(c.wa_status)}</td><td>${rchip(c)}</td></tr>`).join("")}</table></div>` : ""}` + mine;
-  if ($("#rep")) $("#rep").onclick = () => { const q = v => `"${String(v ?? "").replace(/^[=+@-]/, "'$&").replace(/"/g, '""')}"`, st = s => s ? lab[s] || s : "Not yet", stS = c => c.platform === "linkedin" ? "Not needed" : st(c.wa_status);
+  if ($("#rep")) $("#rep").onclick = () => { const q = v => `"${String(v == null ? "" : v).replace(/^[=+@-]/, "'$&").replace(/"/g, '""')}"`, st = s => s ? lab[s] || s : "Not yet", stS = c => c.platform === "linkedin" ? "Not needed" : st(c.wa_status);
     const L = [["J.N.N Outreach: my report", ME.name, d.code, d.today], ["Completed", fin.filter(sure).length, "Not completed", rest.length, "Released", n30], [], ["Date", "Post", "LinkedIn", "WhatsApp share", "WhatsApp Status", "Finished on", "Result"], ...d.creatives.map(c => [c.date, c.title, st(c.linkedin), waDone(c) ? "Done" : "Not yet", stS(c), whole(c) ? when(c) : "", result(c)])];
     saveFile(new File(["\ufeff" + L.map(x => x.map(q).join(",")).join("\r\n")], `JNN-report-${d.code}-${d.today}.csv`, {type: "text/csv"})); };
   bindMine();
@@ -527,7 +565,7 @@ function getMedia(m, tell) {
 }
 /** On phones each table row becomes a card. This writes the column name into every cell. */
 new MutationObserver(() => document.querySelectorAll("#view table:not([data-ok])").forEach(t => {
-  t.dataset.ok = 1; const H = [...t.querySelectorAll("tr:first-child th")].map(h => h.textContent.trim()); if (!H.length) return; t.classList.add("stack");
+  t.dataset.ok = 1; const H = [...t.querySelectorAll("tr:first-child th")].map(h => h.textContent.trim()); if (!H.length) return; t.classList.add("stack"); t.querySelectorAll("tr").forEach(x => { if (x.querySelector("th")) x.classList.add("hd"); });
   t.querySelectorAll("tr").forEach(tr => { const C = [...tr.children].filter(c => c.tagName === "TD"); if (C.length !== H.length) return; C.forEach((c, i) => { c.dataset.l = H[i]; const v = document.createElement("div"); v.className = "cv" + (c.classList.contains("row") ? " row" : ""); c.classList.remove("row"); v.append(...c.childNodes); c.append(v); if (c.querySelector(".row,.warn,label,.ctl")) c.classList.add("many"); }); });
 })).observe(document.getElementById("view"), {childList: true, subtree: true});
 const canSend = files => { try { return !!navigator.canShare && navigator.canShare({files}); } catch (e) { return false; } };
@@ -541,8 +579,8 @@ async function mediaBox(box, c) {
   };
   const row = (files, what) => { const w = document.createElement("div"); w.className = "row"; w.style.marginTop = "8px";
     if (canSend(files)) { const b = document.createElement("button"); b.className = "btn gold sm"; b.textContent = `Share the ${what} on WhatsApp`; b.onclick = () => send(files); w.append(b); }
-    else { const b = document.createElement("button"), one = files.length === 1 && /^image/.test(files[0].type) && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write; b.className = "btn gold sm"; b.textContent = one ? "Copy the photo and open WhatsApp" : `Save the ${what} and open WhatsApp`; w.append(b); let png = null; if (one) toPng(files[0]).then(x => png = x).catch(() => {});
-      b.onclick = async () => { let how = ""; if (one && png) try { await navigator.clipboard.write([new ClipboardItem({"image/png": png})]); how = "The photo is copied. In WhatsApp, open a chat or your Status and press Ctrl + V."; } catch (e) {} if (!how) { files.forEach(saveFile); how = "The file is saved on this computer. In WhatsApp, attach it to a chat or your Status."; } say(how); window.open("https://web.whatsapp.com/", "_blank", "noopener"); wentToWhatsApp(() => countShare(c.id)); }; }
+    else { const b = document.createElement("button"), phone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent), one = !phone && files.length === 1 && /^image/.test(files[0].type) && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write; b.className = "btn gold sm"; b.textContent = one ? "Copy the photo and open WhatsApp" : phone ? `Save the ${what} for WhatsApp` : `Save the ${what} and open WhatsApp`; w.append(b); let png = null; if (one) toPng(files[0]).then(x => png = x).catch(() => {});
+      b.onclick = async () => { let how = ""; if (one && png) try { await navigator.clipboard.write([new ClipboardItem({"image/png": png})]); how = "The photo is copied. In WhatsApp, open a chat or your Status and press Ctrl + V."; } catch (e) {} if (!how) { files.forEach(saveFile); how = phone ? "The file is saved on your phone. Now open WhatsApp, attach it to a chat or your Status, then come back here." : "The file is saved on this computer. In WhatsApp, attach it to a chat or your Status."; } say(how); if (!phone) window.open("https://web.whatsapp.com/", "_blank", "noopener"); wentToWhatsApp(() => countShare(c.id)); }; }
     const d = document.createElement("button"); d.className = "btn ghost sm"; d.textContent = "Download"; d.onclick = () => { files.forEach(saveFile); navigator.clipboard.writeText(text).catch(() => {}); say(`Saved, and the ${cap} is copied. In WhatsApp, open Status, add the file and paste the caption.`); }; w.append(d); return w; };
   const photos = c.media.filter(m => m.kind === "photo"), videos = c.media.filter(m => m.kind === "video");
   videos.forEach(m => { const w = document.createElement("div"), b = document.createElement("button"); b.className = "btn ghost sm"; b.textContent = `Get the video (${Math.max(1, Math.round(m.size / 1048576))} MB)`; w.className = "vidbox"; w.append(b); list.append(w);
@@ -663,7 +701,7 @@ function overview() {
   const rows = rowsJoined(), counted = rows.filter(r => r.result !== "exempt"), done = counted.filter(r => r.result === "complete").length;
   const pct = counted.length ? Math.round(100 * done / counted.length) : 0, n = k => rows.filter(r => r.result === k).length;
   const group = AS === "admin" ? "institution" : "dept", g = {};
-  rows.forEach(r => { const k = r[group] || "–", x = g[k] ??= {f:0,c:0,p:0,z:0,e:0}; x.f++; r.result==="complete"?x.c++:r.result==="nothing_done"?x.z++:r.result==="exempt"?x.e++:x.p++; });
+  rows.forEach(r => { const k = r[group] || "–", x = g[k] = g[k] || {f:0,c:0,p:0,z:0,e:0}; x.f++; r.result==="complete"?x.c++:r.result==="nothing_done"?x.z++:r.result==="exempt"?x.e++:x.p++; });
   const t = DASH.trend.filter(x => x.pct !== null);
   const spark = t.length > 1 ? (() => { const w = 600, h = 70, pts = t.map((x,i) => [i*(w-20)/(t.length-1)+10, h-8-(x.pct/100)*(h-16)]);
     return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline fill="none" stroke="#9E1B32" stroke-width="2.5" points="${pts.map(p=>p.join(",")).join(" ")}"/>${pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#C9A227"><title>${t[i].date}: ${t[i].pct}%</title></circle>`).join("")}</svg>`; })() : `<div class="muted small">The trend appears after two days of checks.</div>`;
@@ -722,7 +760,7 @@ function facultyView() {
     $("#ft").innerHTML = list.length ? `<table><tr><th>Code</th><th>Name</th><th>Dept</th>${AS!=="hod"?"<th>Institution</th>":""}<th>Latest result</th><th>Pending</th><th class="n">Clicks</th><th>LinkedIn</th></tr>
       ${list.map(f => { const x = res[f.code] || {}; return `<tr><td>${esc(f.code)}</td><td>${esc(f.name)}</td><td>${esc(f.dept)}</td>${AS!=="hod"?`<td class="small">${esc(INST[f.institution]||f.institution||"–")}</td>`:""}
         <td>${x.result ? `<span class="chip ${esc(x.result)}">${RES[x.result]||esc(x.result)}</span>` : `<span class="muted small">–</span>`}</td>
-        <td class="small">${esc((x.missing||"").split(" ").filter(Boolean).map(t=>TASK[t]||t).join(", "))}</td><td class="n">${x.clicks ?? "–"}</td>
+        <td class="small">${esc((x.missing||"").split(" ").filter(Boolean).map(t=>TASK[t]||t).join(", "))}</td><td class="n">${x.clicks == null ? "–" : x.clicks}</td>
         <td>${f.linkedin ? `<a href="${esc(liActivity(f.linkedin))}" target="_blank" rel="noopener">Check activity ↗</a>` : `<span class="muted small">Not given</span>`}</td></tr>`; }).join("")}</table>` : `<div class="empty">No faculty match.</div>`; };
   ["#fq","#fd","#fr"].forEach(s => $(s).oninput = draw); draw();
 }
@@ -759,6 +797,8 @@ function verifyView() {
     try { await api("verify_proof", {row: b.dataset.r, status: b.dataset.s, ts: b.dataset.t}); $("#p" + b.dataset.r).remove(); toast("Saved"); DASH = null; } catch (e) { toast(e.message); b.disabled = false; } });
 }
 const KIND = {instagram:"Instagram post link", photo:"Photo only", video:"Video only", linkedin:"LinkedIn post link (repost)", youtube:"YouTube video link", x:"X post link", other:"Other link"}, NEED = {instagram:"Faculty get: the link to share on WhatsApp, the photo or video for their Status, and a LinkedIn post.", photo:"Faculty get: only the photo, to share on WhatsApp and put on their Status, and a LinkedIn post. No link.", video:"Faculty get: only the video, to share on WhatsApp and put on their Status, and a LinkedIn post. No link.", linkedin:"Faculty repost this post on LinkedIn and share its link on WhatsApp. No new post and no Status.", youtube:"Faculty get: the link to share on WhatsApp, the cover picture for their Status, and a LinkedIn post.", x:"Faculty get: the link to share on WhatsApp and a LinkedIn post. Add the photo below for their Status.", other:"Faculty get: the link to share on WhatsApp and a LinkedIn post. Add a photo below for their Status."}, IMG = "image/jpeg,image/png,image/webp", VID = "video/mp4,video/webm,video/quicktime,video/3gpp";
+/** When the website last read the colleges' Instagram pages. */
+const autoNote = () => { const t = DASH.ig_read || "", old = t && Date.now() - new Date(t) > 3 * 36e5; return `<div class="sub">New Instagram posts become tasks by themselves, usually within 15 minutes. ${!t ? "" : old ? `<b style="color:var(--red)">Instagram could not be read since ${esc(t.slice(0, 16).replace("T", " "))}. Please release new posts by hand.</b>` : `Last checked ${esc(t.slice(0, 16).replace("T", " "))}.`}</div>`; };
 function creativesView() {
   const C = DASH.creatives || [], over = c => c.closed || (c.total > 0 && c.done.length === c.total), now = C.filter(c => !over(c)), old = C.filter(over), opt = Object.entries(INST).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join("");
   const kind = x => x.platform === "photo" ? ((x.media || []).some(m => m.kind === "video") ? "Video" : "Photo") : PF[x.platform] || "Link";
@@ -773,7 +813,7 @@ function creativesView() {
     <textarea class="ctl" id="cA" style="min-height:110px" maxlength="1500" placeholder="What does the post say? Paste its caption, or type two or three lines. The LinkedIn text is written from this."></textarea>
     <div class="row" style="margin-top:12px"><select class="ctl" id="cInst" aria-label="College"><option value="ALL">All colleges</option>${opt}</select><input class="ctl" id="cDate" type="date" aria-label="Date" min="${esc(DASH.today)}" value="${esc(DASH.next_day)}"><input class="ctl" id="cId" aria-label="Short ID" placeholder="Short ID (made for you)" maxlength="20" style="width:210px"><span style="flex:1"></span><button class="btn ghost" id="cSee">See LinkedIn samples</button><button class="btn" id="cAdd">Release</button></div>
     <div class="msg" id="cMsg"></div><div id="cEx"></div></div>
-    <div class="card"><h3>Current tasks</h3>${now.length ? table(now, true) : `<div class="empty">No task for today or later.</div>`}</div>
+    <div class="card"><h3>Current tasks</h3>${autoNote()}${now.length ? table(now, true) : `<div class="empty">No task for today or later.</div>`}</div>
     <div class="card"><h3>Finished tasks</h3><div class="sub">A task moves here when everyone has finished it, or 2 days after its date. Then it is closed, and whoever has not done it is listed as Not completed.</div>${old.length ? table(old, false) : `<div class="empty">None yet.</div>`}</div>`;
   const m = $("#cMsg"), say = (t, c = "") => { m.className = "msg " + c; m.textContent = t; }, k = () => $("#cK").value, media = () => k() === "photo" || k() === "video"; let made = "", auto = {}, seen = "", cap = "";
   const fill = (s, v) => { if (!$(s).value.trim() || $(s).value === auto[s]) $(s).value = auto[s] = v; };
@@ -944,7 +984,13 @@ async function emailsView() {
   $("#eS").onclick = () => run("email_switch", {on: !d.on}, d.on ? "Emails turned off" : "Emails turned on");
 }
 
+window.JNN_OK = 1;
 initSignIn();
 </script>
+<script>
+// old-style code on purpose: it must run where the page itself cannot
+if (!window.JNN_OK) { var e = document.getElementById("signinErr"); if (e) e.innerHTML = "This browser is too old for this website. Please update it, or open this page in Chrome, Safari, Edge or Firefox."; }
+</script>
+<noscript>Please turn on JavaScript in your browser to use this website.</noscript>
 </body>
 </html>
