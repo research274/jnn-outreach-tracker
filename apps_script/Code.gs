@@ -89,6 +89,7 @@ function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
     if (body.action === 'append') { auth_(body.token); appendRows_(body.tab, body.rows || []); return json_({ ok: true }); }
+    if (/^code_/.test(body.op || '')) return json_(mailSignIn_(body));
     const id = identity_(body.idToken);
     if (body.op === 'me' || body.op === 'register') {
       const known = whoIs_(id, true);
@@ -162,8 +163,70 @@ function checkLink_(code, cr, url, all) {
   return out(false, on ? '' : 'Please check the date: the link does not show when the post was made.');
 }
 
+/* ---- sign-in with a code by email, for browsers in which Google's own window does not open ---- */
+function secret_() {
+  let k = props.getProperty('SESSION_KEY');
+  if (!k) k = locked_(() => { let x = props.getProperty('SESSION_KEY'); if (!x) { x = Utilities.getUuid() + Utilities.getUuid(); props.setProperty('SESSION_KEY', x); } return x; });
+  return k;
+}
+function web64_(x) { return Utilities.base64EncodeWebSafe(x).replace(/=+$/, ''); }
+function sign_(text) { return web64_(Utilities.computeHmacSha256Signature(text, secret_())); }
+/** kind 's' = signed in for an hour, 'd' = this device needs no code for 30 days. */
+function ticket_(kind, email, seconds) { const p = web64_(JSON.stringify({ k: kind, email: email, exp: Math.floor(Date.now() / 1000) + seconds })); return 'c.' + p + '.' + sign_(p); }
+function readTicket_(kind, t) {
+  const x = String(t || '').split('.');
+  if (x.length !== 3 || x[0] !== 'c' || sign_(x[1]) !== x[2]) return null;
+  const d = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(x[1] + '==='.slice((x[1].length + 3) % 4))).getDataAsString());
+  return d.k === kind && d.exp > Date.now() / 1000 + 5 ? d : null;
+}
+function collegeEmail_(e) {
+  const email = String(e || '').trim().toLowerCase(), allowed = list_(props.getProperty('ALLOWED_DOMAINS') || DOMAINS);
+  if (!/^[a-z0-9._%+-]{1,64}@[a-z0-9.-]+$/.test(email) || allowed.indexOf(email.split('@')[1]) < 0) throw new Error('Please use your college email address (@' + allowed.join(', @') + ').');
+  return email;
+}
+function mailSignIn_(b) {
+  const cache = CacheService.getScriptCache();
+  if (b.op === 'code_device') {
+    const d = readTicket_('d', b.device);
+    if (!d) throw new Error('Please sign in with a code again.');
+    return { token: ticket_('s', d.email, 3600) };
+  }
+  const email = collegeEmail_(b.email), key = 'code_' + hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, email)), hash = c => sign_('code|' + email + '|' + c);
+  if (b.op === 'code_send') {
+    const code = locked_(() => {
+      const n = Number(cache.get(key + '_n') || 0), all = Number(cache.get('code_all') || 0);
+      if (cache.get(key + '_w')) throw new Error('A code was sent just now. Please wait one minute before you ask for another.');
+      if (n >= 12 || all >= 600) throw new Error('Too many codes were asked for. Please try again after a few hours, or use the Google button.');
+      const h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid()).map(x => x & 255);
+      const c = ('00000' + ((h[0] * 16777216 + h[1] * 65536 + h[2] * 256 + h[3]) % 1000000)).slice(-6);
+      cache.put(key, JSON.stringify({ h: hash(c), n: 0, till: Date.now() + 6e5 }), 600); cache.put(key + '_w', '1', 50); cache.put(key + '_n', String(n + 1), 21600); cache.put('code_all', String(all + 1), 21600);
+      return c;
+    });
+    if (MailApp.getRemainingDailyQuota() < 1) throw new Error('No more emails can be sent today. Please use the Google button.');
+    MailApp.sendEmail({ to: email, subject: 'Your sign-in code for J.N.N Outreach', name: 'J.N.N Outreach', htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1E2430"><p>Your sign-in code is</p><p style="font-size:30px;font-weight:bold;letter-spacing:6px;color:#9E1B32;margin:8px 0">' + code + '</p><p>It works for 10 minutes. Do not give it to anyone. If you did not ask for it, you can ignore this email.</p></div>' });
+    return { ok: true };
+  }
+  if (b.op === 'code_check') {
+    locked_(() => {
+      const x = JSON.parse(cache.get(key) || 'null');
+      if (!x || x.till < Date.now()) throw new Error('This code is over. Please ask for a new one.');
+      if (x.n >= 4) throw new Error('Too many wrong tries. Please ask for a new code.');
+      if (hash(String(b.code || '')) !== x.h) { x.n++; cache.put(key, JSON.stringify(x), Math.max(1, Math.ceil((x.till - Date.now()) / 1000))); throw new Error('This code is not right. Please check the newest email.'); }
+      cache.remove(key);
+    });
+    const who = whoIs_({ email: email, name: '', picture: '' }, true), boss = who && who.roles.some(r => r.role === 'admin');   // administrators type a code every time
+    return { token: ticket_('s', email, 3600), device: b.keep && !boss ? ticket_('d', email, 30 * 86400) : '' };
+  }
+  throw new Error('unknown request');
+}
+
 function identity_(idToken) {
   if (!idToken) throw new Error('please sign in');
+  if (String(idToken).slice(0, 2) === 'c.') {
+    const d = readTicket_('s', idToken);
+    if (!d) throw new Error('sign-in expired, please sign in again');
+    return { email: collegeEmail_(d.email), name: '', picture: '' };
+  }
   const cache = CacheService.getScriptCache();
   const key = 'tok_' + hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken));
   let info = cache.get(key);
@@ -359,7 +422,7 @@ function taskDay_() {
 }
 /** Turns college posts into tasks. Returns the new ones. */
 /** What the post says, apart from its title line. Used for the ready LinkedIn text. */
-function about_(x) { return String(x.about || String(x.caption || '').split('\n').slice(1).join('\n')).trim().slice(0, 600); }
+function about_(x) { return String(x.about || String(x.caption || '').split('\n').slice(1).join('\n')).trim().slice(0, 1500); }
 function makeTasks_(items) {
   if (!items.length) return [];
   const have = readTab_('creatives'), keys = {}, ids = {}, day = taskDay_(), out = [];
@@ -395,7 +458,7 @@ function readPost_(url) {
     if (at > 0) { const part = t.slice(at); let x; while ((x = re.exec(part)) && out.files.length < 7) { if (x[1] === 'display_url') out.files.push({ url: x[2], kind: 'photo' }); else if (out.files.length) out.files[out.files.length - 1] = { url: x[2], kind: 'video' }; } out.files = out.files.slice(0, 6); }
     else {
       const v = t.match(/"video_url":"(https:[^"]+)"/), img = (h.match(/class="EmbeddedMediaImage"[\s\S]*?>/) || [''])[0], set = (img.match(/https:[^,\s"]+\s+1080w/) || [''])[0].replace(/\s+1080w/, ''), one = plain_(set || (img.match(/src="([^"]+)"/) || [])[1] || '');
-      if (v) out.files.push({ url: v[1], kind: 'video' }); else if (one) out.files.push({ url: one, kind: 'photo' });
+      if (v) { out.files.push({ url: v[1], kind: 'video' }); out.front = one; } else if (one) out.files.push({ url: one, kind: 'photo' });
       if (!v && /GraphVideo/.test(t)) out.cover = true;
     }
   } else if (pf === 'youtube') {
@@ -430,36 +493,66 @@ function checkPostReading() {
   ['https://www.instagram.com/p/DhWxd1kOFfV/', 'https://www.instagram.com/reel/DhVR0j8ubYs/', 'https://www.instagram.com/p/DhKrKeFgBrA/', 'https://www.youtube.com/watch?v=R6mTWrPBKyc', 'https://www.linkedin.com/posts/dr-j-n-swaminathan-120b1847_jnn-christmas-share-7542490491116998656-FVpe/'].forEach(u => { const x = readPost_(u); console.log(u + ' | from ' + x.from + ' | ours ' + x.ours + ' | files ' + x.files.map(f => f.kind + ':' + UrlFetchApp.fetch(f.url, { muteHttpExceptions: true, headers: { Range: 'bytes=0-99' } }).getResponseCode()).join(',') + ' | ' + x.caption.slice(0, 80).replace(/\n/g, ' ')); });
 }
 
-/** Newest posts of the colleges' own Instagram accounts through Instagram's official service. Works once their access tokens are saved. */
-function instagram_() {
-  const out = [];
+/** The newest posts on the colleges' public Instagram pages. The post's own number tells when it was made. A post shown on both pages is for all colleges. */
+function newInstagram_(since) {
+  const by = {}; let seen = 0;
   PAGES.forEach(p => {
-    const key = 'IG_TOKEN_' + p.institution, tok = props.getProperty(key);
-    if (!tok) return;
-    try {
-      const r = UrlFetchApp.fetch('https://graph.instagram.com/me/media?limit=10&fields=caption,permalink,timestamp&access_token=' + encodeURIComponent(tok), { muteHttpExceptions: true });
-      if (r.getResponseCode() !== 200) return;
-      (JSON.parse(r.getContentText()).data || []).forEach(m => out.push({ institution: p.institution, platform: 'instagram', url: m.permalink, caption: m.caption || '', date: Utilities.formatDate(new Date(String(m.timestamp).replace(/\+0000$/, 'Z')), TZ, 'yyyy-MM-dd') }));
-      const mark = 'IG_RENEWED_' + p.institution, last = props.getProperty(mark);
-      if (!last || last < day_(-30)) {          // tokens last 60 days: renew every 30
-        const q = UrlFetchApp.fetch('https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=' + encodeURIComponent(tok), { muteHttpExceptions: true });
-        if (q.getResponseCode() === 200) { props.setProperty(key, JSON.parse(q.getContentText()).access_token); props.setProperty(mark, day_(0)); }
-      }
-    } catch (e) { /* the other sources still work */ }
+    const t = page_(p.instagram + 'embed/').replace(/\\+"/g, '"');
+    [...new Set([...t.matchAll(/"shortcode":"([\w-]{8,20})"/g)].map(m => m[1]))].forEach(c => {
+      seen++;
+      let n = BigInt(0); for (const ch of c.slice(0, 11)) n = n * BigInt(64) + BigInt('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.indexOf(ch));
+      const ms = Number(n >> BigInt(23)) + 1314220021721, date = Utilities.formatDate(new Date(ms), TZ, 'yyyy-MM-dd');
+      if (date < since || ms > Date.now() + 36e5) return;
+      if (by[c]) by[c].institution = 'ALL'; else by[c] = { institution: p.institution, platform: 'instagram', url: 'https://www.instagram.com/p/' + c + '/', date: date, ms: ms };
+    });
   });
-  return out;
+  if (seen) props.setProperty('IG_READ', now_());
+  return Object.keys(by).map(c => by[c]).sort((a, b) => a.ms - b.ms);
 }
-
-/** Every hour: new posts found by the website itself become tasks, and faculty are told at once (after the 10 am email has gone). */
+/** A short, clean title from the first line of a caption. */
+function title_(caption) {
+  const first = (String(caption).split('\n').map(x => x.replace(/[\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]|[\uD83C-\uD83E][\uDC00-\uDFFF]/g, '').replace(/https?:\S+|#\S+/g, '').replace(/\s+/g, ' ').trim()).find(x => /[A-Za-z0-9]{2}/.test(x)) || '');
+  let t = first.length <= 95 ? first : (first.match(/^.{12,95}?[.!?](?=\s)/) || first.slice(0, 95).match(/^.{25,}(?=[,:;]\s)/) || [first.slice(0, 90).replace(/\s+\S*$/, '')])[0];
+  return t.replace(/[\s.,:;]+$/, '').slice(0, 120);
+}
+/** Saves the photos and the video of a post with its task, in pieces, as the PR desk's browser does. */
+function keepFiles_(task, files) {
+  const size = 3 * 1024 * 1024;
+  files.slice(0, 6).forEach((f, k) => { try {
+    const id = Utilities.getUuid().replace(/-/g, '').slice(0, 12), rows = []; let parts = 1, total = 0, mime = f.kind === 'video' ? 'video/mp4' : 'image/jpeg';
+    for (let i = 0; i < parts; i++) {
+      const x = UrlFetchApp.fetch(f.url, { muteHttpExceptions: true, headers: { Range: 'bytes=' + i * size + '-' + ((i + 1) * size - 1) } }), code = x.getResponseCode();
+      if (code !== 200 && code !== 206) throw new Error('file ' + code);
+      const H = x.getHeaders(), all = x.getContent();
+      if (!i) { total = code === 206 ? Number((String(H['Content-Range'] || H['content-range'] || '').match(/\/(\d+)/) || [])[1]) || all.length : all.length; parts = Math.ceil(total / size); if (total > 45 * 1024 * 1024) throw new Error('too large'); }
+      const g = mediaFolder_().createFile(Utilities.newBlob(code === 206 ? all : all.slice(i * size, (i + 1) * size), mime, task.creative_id + '_' + id + '_' + (i + 1)));
+      rows.push({ timestamp: now_(), media_id: id, creative_id: task.creative_id, kind: f.kind, part: i + 1, parts: parts, file_id: g.getId(), name: 'post-' + (k + 1) + (f.kind === 'video' ? '.mp4' : '.jpg'), mime: mime, size: total, words: '' });
+    }
+    appendRows_('media', rows);
+  } catch (e) { console.error(task.creative_id + ': ' + e.message); } });
+}
+/** Every 15 minutes: a new post on the colleges' Instagram pages, or a LinkedIn post noted in the posts tab, becomes a task by itself. YouTube and X posts are released by the PR desk. */
 function jobSync() {
-  const since = day_(-2), found = feed_().filter(x => x.platform === 'youtube').concat(instagram_()).filter(x => x.date >= since);
-  const made = locked_(() => makeTasks_(found));
-  made.forEach(c => { try {                                      // the picture of the post, for WhatsApp Status
-    const f = readPost_(c.asset_url).files.find(x => x.kind === 'photo'); if (!f) return;
-    const b = UrlFetchApp.fetch(f.url).getContent(), id = 'auto' + c.creative_id.replace(/[^a-z0-9]/g, ''), g = mediaFolder_().createFile(Utilities.newBlob(b, 'image/jpeg', c.creative_id + '_' + id));
-    appendRows_('media', [{ timestamp: now_(), media_id: id, creative_id: c.creative_id, kind: 'photo', part: 1, parts: 1, file_id: g.getId(), name: 'post.jpg', mime: 'image/jpeg', size: b.length, words: '' }]);
-  } catch (e) { console.error(e.message); } });
+  const since = day_(-2), have = {}, titles = {};
+  readTab_('creatives').forEach(c => { have[postKey_(c.asset_url)] = 1; if (c.platform === 'linkedin' && c.date >= day_(-10)) titles[String(c.title).toLowerCase().slice(0, 50)] = 1; });
+  const found = newInstagram_(since).concat(readTab_('posts').filter(x => x.platform === 'linkedin' && x.date >= since)).filter(x => !have[postKey_(x.url)]).slice(0, 6), items = [], files = {};
+  found.forEach(x => {
+    const p = readPost_(x.url), cap = p.caption || (x.platform === 'linkedin' ? x.caption || '' : '');
+    if (!cap && !p.files.length) return;                          // could not be read now: the next run tries again
+    if (x.platform === 'linkedin' && p.from && !p.ours) return;                                // not from a college page
+    const title = title_(cap);
+    if (x.platform === 'linkedin') { if (titles[title.toLowerCase().slice(0, 50)]) return; titles[title.toLowerCase().slice(0, 50)] = 1; }
+    files[postKey_(x.url)] = p.ours && p.front ? p.files.concat({ url: p.front, kind: 'photo' }) : p.files; items.push({ institution: x.institution || 'ALL', platform: x.platform, url: x.url, caption: title, about: cap });
+  });
+  const made = locked_(() => makeTasks_(items));
+  made.forEach(c => { if (c.platform !== 'linkedin') keepFiles_(c, files[postKey_(c.asset_url)] || []); });
   tellNew_(made);
+}
+/** Run this from the editor to see what the automatic check finds. It makes no task and sends nothing. */
+function checkNewPosts() {
+  const have = {}; readTab_('creatives').forEach(c => have[postKey_(c.asset_url)] = 1);
+  newInstagram_(day_(-15)).forEach(x => console.log(x.date + ' | ' + x.institution + ' | ' + x.url + ' | ' + (have[postKey_(x.url)] ? 'already a task' : x.date >= day_(-2) ? 'WILL BECOME A TASK' : 'older')));
+  console.log(title_(readPost_('https://www.instagram.com/p/DhKrKeFgBrA/').caption));
 }
 /** On a day with no post found by 10 am, faculty still get one task per college: share the newest Instagram post. */
 function fallback_() {
@@ -798,7 +891,7 @@ const OPS = {
       out.pending = readTab_('proofs').map(p => Object.assign({ row: p._row }, p)).filter(p => p.status === 'submitted' || p.status === 'flagged').slice(-300);
       out.sure = readTab_('proofs').map(p => Object.assign({ row: p._row }, p)).filter(p => p.checked_by === 'website' && (p.status === 'accepted' || p.status === 'verified') && String(p.timestamp).slice(0, 10) >= day_(-1)).slice(-200).reverse();
       out.creatives = readTab_('creatives').filter(c => c.institution !== 'REMOVED').sort((x, y) => (x.date < y.date ? 1 : -1)).slice(0, 60);
-      progress_(out.creatives, fac); out.today = day_(0); out.next_day = taskDay_();
+      progress_(out.creatives, fac); out.today = day_(0); out.next_day = taskDay_(); out.ig_read = props.getProperty('IG_READ') || '';
       const md = media_(); out.creatives.forEach(c => c.media = (md[c.creative_id] || []).filter(x => x.kind !== 'strip').map(x => ({ id: x.id, kind: x.kind, name: x.name })));
       out.users = readTab_('users').map(u => ({ email: u.email, name: u.name, role: u.role, institution: u.institution, depts: u.depts }));
     }
@@ -1287,6 +1380,6 @@ function setup() {
   UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=x', { muteHttpExceptions: true });
   ScriptApp.getProjectTriggers().forEach(t => { if (/^job/.test(t.getHandlerFunction())) ScriptApp.deleteTrigger(t); });
   [['jobFeed', 10, 5], ['job5pm', 17, 5], ['job7pm', 19, 0], ['jobFinal', 19, 50]].forEach(j => ScriptApp.newTrigger(j[0]).timeBased().inTimezone(TZ).everyDays(1).atHour(j[1]).nearMinute(j[2]).create());
-  ScriptApp.newTrigger('jobSync').timeBased().everyHours(1).create();
+  ScriptApp.newTrigger('jobSync').timeBased().everyMinutes(15).create();
   if (props.getProperty('EMAILS_ON') === null) props.setProperty('EMAILS_ON', 'yes');   // task emails to faculty; switch off in the Emails tab
 }
