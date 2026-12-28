@@ -10,11 +10,11 @@
  "how": "soft",
  "page": true,
  "version": "27.2",
- "moved_by_itself_%": 33.1,
+ "moved_by_itself_%": 29.5,
  "not_blank_%": 79.1,
- "frames_per_second": 29,
- "changed_after_scroll_1_%": 77.7,
- "changed_after_scroll_2_%": 40.0,
+ "frames_per_second": 23,
+ "changed_after_scroll_1_%": 78.2,
+ "changed_after_scroll_2_%": 39.9,
  "changed_after_scroll_3_%": 99.0,
  "code_form_opens": true
 }
