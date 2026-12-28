@@ -1,0 +1,19 @@
+{
+ "browser": "ios-iphone",
+ "reduce": false,
+ "ride": "ride live",
+ "motion": "Stop motion",
+ "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1",
+ "size": "375x549",
+ "wide": 0,
+ "how": "webgl",
+ "page": true,
+ "version": "26.2",
+ "moved_by_itself_%": 32.7,
+ "not_blank_%": 72.8,
+ "frames_per_second": 43,
+ "changed_after_scroll_1_%": 89.2,
+ "changed_after_scroll_2_%": 44.1,
+ "changed_after_scroll_3_%": 82.5,
+ "code_form_opens": true
+}
