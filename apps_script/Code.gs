@@ -202,8 +202,8 @@ function mailSignIn_(b) {
       cache.put(key, JSON.stringify({ h: hash(c), n: 0, till: Date.now() + 6e5 }), 600); cache.put(key + '_w', '1', 50); cache.put(key + '_n', String(n + 1), 21600); cache.put('code_all', String(all + 1), 21600);
       return c;
     });
-    if (MailApp.getRemainingDailyQuota() < 1) throw new Error('No more emails can be sent today. Please use the Google button.');
-    MailApp.sendEmail({ to: email, subject: 'Your sign-in code for J.N.N Outreach', name: 'J.N.N Outreach', htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1E2430"><p>Your sign-in code is</p><p style="font-size:30px;font-weight:bold;letter-spacing:6px;color:#9E1B32;margin:8px 0">' + code + '</p><p>It works for 10 minutes. Do not give it to anyone. If you did not ask for it, you can ignore this email.</p></div>' });
+    if (mailsLeft_() < 1) throw new Error('No more emails can be sent today. Please use the Google button.');
+    gmailSend_(email, 'Your sign-in code for J.N.N Outreach', '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1E2430"><p>Your sign-in code is</p><p style="font-size:30px;font-weight:bold;letter-spacing:6px;color:#9E1B32;margin:8px 0">' + code + '</p><p>It works for 10 minutes. Do not give it to anyone. If you did not ask for it, you can ignore this email.</p></div>');
     return { ok: true };
   }
   if (b.op === 'code_check') {
@@ -564,7 +564,7 @@ function tellNew_(tasks) {
   if (!tasks.length || !emailsOn_() || props.getProperty('DIGEST_DAY') !== day_(0)) return 0;
   const hour = Number(Utilities.formatDate(new Date(), TZ, 'H'));
   if (hour < 8 || hour >= 21) return 0;                          // no mail at night: the 10 am email carries these tasks
-  if (MailApp.getRemainingDailyQuota() < 3.5 * people_().length) return 0;     // keep enough emails for the reminders, HoDs and Principals of today
+  if (mailsLeft_() < 3.5 * people_().length) return 0;     // keep enough emails for the reminders, HoDs and Principals of today
   let n = 0;
   people_().filter(p => p.code).forEach(p => { const mine = tasks.filter(c => taskFor_(c, p.institution)); if (mine.length) { const m = digest_(p, [], mine); send_(p.email, 'New task: ' + mine[0].title.slice(0, 80), m.html); n++; } });
   return n;
@@ -749,7 +749,7 @@ const OPS = {
   },
 
   /** Emails: settings, a test to yourself, and the on/off switch. */
-  email_info: (me) => { requireAdmin_(me); return { on: emailsOn_(), reports: props.getProperty('REPORTS_ON') === 'yes', recipients: people_().filter(p => p.code).length, left: MailApp.getRemainingDailyQuota(), timers: ScriptApp.getProjectTriggers().filter(t => /^job/.test(t.getHandlerFunction())).length }; },
+  email_info: (me) => { requireAdmin_(me); return { on: emailsOn_(), reports: props.getProperty('REPORTS_ON') === 'yes', recipients: people_().filter(p => p.code).length, left: mailsLeft_(), timers: ScriptApp.getProjectTriggers().filter(t => /^job/.test(t.getHandlerFunction())).length }; },
   email_switch: (me, b) => { requireAdmin_(me); props.setProperty(b.what === 'reports' ? 'REPORTS_ON' : 'EMAILS_ON', b.on === true ? 'yes' : 'no'); return { ok: true, on: b.on === true }; },
   email_test: (me) => { requireAdmin_(me); const m = digest_({ name: me.name, email: me.email, code: '' }, feedNew_(), todays_()); send_(me.email, '[TEST] ' + m.subject, m.html); return { ok: true }; },
 
@@ -1269,9 +1269,20 @@ function digest_(p, items, creatives) {
   });
   return { subject: 'Today\'s tasks: ' + creatives.length + (creatives.length === 1 ? ' post' : ' posts') + ' to share, ' + Utilities.formatDate(new Date(), TZ, 'd MMM yyyy'), html: mail_(p.name, s) };
 }
+const MAIL_FROM = 'research@jnn.edu.in', MAILS_A_DAY = 1500;
+/** How many emails the website may still send today. Kept below Gmail's own limit so that the account stays usable by hand. */
+function mailsLeft_() { const x = JSON.parse(props.getProperty('MAILS') || '{}'); return MAILS_A_DAY - (x.day === day_(0) ? x.n : 0); }
+/** One email from the Gmail of research@jnn.edu.in. The colleges' domains refuse mail that Apps Script sends by its own route (MailApp). */
+function gmailSend_(to, subject, html) {
+  if (!/^[^\s@<>,;]+@[^\s@<>,;]+$/.test(String(to))) throw new Error('not one email address: ' + to);
+  const b64 = x => Utilities.base64Encode(x, Utilities.Charset.UTF_8);
+  const raw = ['From: "J.N.N Outreach" <' + MAIL_FROM + '>', 'To: ' + to, 'Subject: =?UTF-8?B?' + b64(String(subject).replace(/\s+/g, ' ')) + '?=', 'MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(html).replace(/(.{76})/g, '$1\r\n')].join('\r\n');
+  Gmail.Users.Messages.send({ raw: Utilities.base64EncodeWebSafe(raw) }, 'me');
+  props.setProperty('MAILS', JSON.stringify({ day: day_(0), n: MAILS_A_DAY - mailsLeft_() + 1 }));
+}
 function send_(to, subject, html) {
   let via = 'email';
-  try { if (MailApp.getRemainingDailyQuota() < 1) throw new Error('daily email limit reached'); MailApp.sendEmail({ to: to, subject: subject, htmlBody: html, name: 'J.N.N Outreach' }); }
+  try { if (mailsLeft_() < 1) throw new Error('daily email limit reached'); gmailSend_(to, subject, html); }
   catch (e) { via = 'failed: ' + e.message; }
   try { appendRows_('outbox', [{ run_at: now_(), date: day_(0), slot: '', mode: 'apps-script', to: to, via: via, subject: subject, body: '' }]); } catch (e) { /* log only */ }
   if (via !== 'email' && /^\[TEST\]/.test(subject)) throw new Error(via);
@@ -1376,7 +1387,7 @@ function reports_(slot, day, res) {
 
 /** Run once from the editor (choose setup, click Run): asks for permission and sets the daily timers. Sends nothing. */
 function setup() {
-  proofFolder_(); mediaFolder_(); readTab_('users'); Object.keys(NEW_TABS).forEach(sheet_); MailApp.getRemainingDailyQuota();
+  proofFolder_(); mediaFolder_(); readTab_('users'); Object.keys(NEW_TABS).forEach(sheet_); mailsLeft_();
   UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=x', { muteHttpExceptions: true });
   ScriptApp.getProjectTriggers().forEach(t => { if (/^job/.test(t.getHandlerFunction())) ScriptApp.deleteTrigger(t); });
   [['jobFeed', 10, 5], ['job5pm', 17, 5], ['job7pm', 19, 0], ['jobFinal', 19, 50]].forEach(j => ScriptApp.newTrigger(j[0]).timeBased().inTimezone(TZ).everyDays(1).atHour(j[1]).nearMinute(j[2]).create());
