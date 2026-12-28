@@ -6,11 +6,12 @@
   if (!ride || !cv) return;
   var calm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);   // gentle: slow drift, nothing follows the mouse
   var stopped = false; try { stopped = localStorage.getItem("jnn_motion") === "stop"; } catch (e) {}
-  var gl = null, g2 = null, ua = navigator.userAgent;
+  var gl = null, g2 = null, dom = null, ua = navigator.userAgent;
   /* Safari on a Mac can run WebGL without an error and still show nothing on the screen (seen on macOS 15, Safari 27), and the page cannot notice it.
-     So there the plain 2D way is used, kept in normal memory. ?draw=gl, 2d or soft in the address picks a way by hand, for testing. */
+     So there the plain 2D way is used, kept in normal memory. The prepared photos stay in normal memory too, and if they still do not show, ordinary page pictures are moved instead (dom).
+     ?draw=gl, 2d, soft or dom in the address picks a way by hand, for testing. */
   var macSafari = /Macintosh/.test(ua) && /Version\/[\d.]+.* Safari\//.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg/.test(ua) && !(navigator.maxTouchPoints > 1);
-  var pick = (/[?&]draw=(gl|2d|soft)/.exec(location.search) || [])[1] || (macSafari ? "soft" : "gl"), ms = 0;
+  var pick = (/[?&]draw=(gl|2d|soft|dom)/.exec(location.search) || [])[1] || (macSafari ? "soft" : "gl"), ms = 0;
   var N = 150, VS = "attribute vec3 p;attribute vec2 u;attribute vec4 d;uniform vec2 s;varying vec2 v;varying vec4 k;varying float z;void main(){v=u;k=d;z=-p.z;gl_Position=vec4(p.x*s.x,p.y*s.y,-p.z*.2-1.,-p.z);}",
     FS = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;varying vec4 k;varying float z;uniform sampler2D t;uniform vec3 bg;uniform float far;" +
       "float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,r=b-a;return length(q-r*clamp(dot(q,r)/dot(r,r),0.,1.));}" +
@@ -44,13 +45,31 @@
   /* The plain way: every photo is prepared once with round corners, then moved, turned and scaled. */
   var tiles = null;
   function tile(w, h, paint) {
-    var c = document.createElement("canvas"), x = c.getContext("2d"), q = h * .07; c.width = w; c.height = h;
+    var c = document.createElement("canvas"), x = pick === "soft" ? c.getContext("2d", {willReadFrequently: true}) : c.getContext("2d"), q = h * .07; c.width = w; c.height = h;
     x.beginPath(); x.moveTo(q, 0); x.arcTo(w, 0, w, h, q); x.arcTo(w, h, 0, h, q); x.arcTo(0, h, 0, 0, q); x.arcTo(0, 0, w, 0, q); x.closePath(); x.clip(); paint(x, w, h); return c;
   }
+  /* The last way: the photos as ordinary parts of the page, moved with CSS. Every browser that shows pictures can do it. */
+  function startDOM() {
+    gl = g2 = null; cap = 1; W = H = 0; dom = [];
+    var n = document.createElement("div"); n.id = "world"; n.setAttribute("aria-hidden", "true"); n.style.overflow = "hidden"; cv.parentNode.replaceChild(n, cv); cv = n;
+    for (var i = 0; i < N; i++) {
+      var e = document.createElement("div"), w = i < TUN ? 480 : 160, h = w / 1.6;
+      e.style.cssText = "position:absolute;left:0;top:0;width:" + w + "px;height:" + h + "px;border-radius:" + h * .07 + "px;transform-origin:0 0;visibility:hidden;background:url(" + im.src + ") 0 0/300% 300% no-repeat";
+      n.appendChild(e); dom.push({e: e, w: w, h: h, face: -1});
+    }
+    return true;
+  }
+  var TICKS = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100'%3E%3Cpath d='M63 49 76 63 100 36' fill='none' stroke='%23fff' stroke-width='7.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")";
+  function card(k, o, z, P) {
+    var c = dom[k], s = c.e.style, f = cl((-o[2] - 6) / 38), face = Math.abs(o[8]) > .5 ? (o[8] > 0 ? 9 : 10) : o[7];
+    if (c.face !== face) { c.face = face; s.background = face === 9 ? "#17784D " + TICKS + " center/100% 100%" : face === 10 ? "#B3142E" : "url(" + im.src + ") " + face % 3 * 50 + "% " + Math.floor(face / 3) * 50 + "%/300% 300% no-repeat"; }
+    s.visibility = "visible"; s.zIndex = z; s.opacity = (o[6] * (1 - f * f * .94)).toFixed(3);
+    s.transform = "matrix(" + [(P[2] - P[0]) / c.w, (P[3] - P[1]) / c.w, (P[4] - P[0]) / c.h, (P[5] - P[1]) / c.h, P[0], P[1]].map(function (v) { return v.toFixed(5); }).join(",") + ")";
+  }
   function start2D() {
-    gl = null; cap = pick === "soft" ? 1 : 1.25; W = H = 0;
-    var n = cv.cloneNode(false); cv.parentNode.replaceChild(n, cv); cv = n; g2 = pick === "soft" ? cv.getContext("2d", {alpha: false, willReadFrequently: true}) : cv.getContext("2d"); if (!g2) return false;
-    if (tiles) return true;
+    if (pick === "dom") return startDOM();
+    gl = null; cap = pick === "soft" ? 1 : 1.25; tiles = null; W = H = 0;
+    var n = cv.cloneNode(false); cv.parentNode.replaceChild(n, cv); cv = n; g2 = pick === "soft" ? cv.getContext("2d", {alpha: false, willReadFrequently: true}) : cv.getContext("2d"); if (!g2) return startDOM();
     var iw = im.naturalWidth / 3, ih = im.naturalHeight / 3; tiles = [];
     for (var i = 0; i < 11; i++) (function (i) {
       var paint = function (x, w, h) {
@@ -78,7 +97,7 @@
   function size() {
     var w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return false;
     dpr = Math.min(window.devicePixelRatio || 1, cap); W = Math.round(w * dpr); H = Math.round(h * dpr);
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; if (gl) gl.viewport(0, 0, W, H); }
+    if (!dom && (cv.width !== W || cv.height !== H)) { cv.width = W; cv.height = H; if (gl) gl.viewport(0, 0, W, H); }
     asp = w / h; phone = asp < .9; return true;
   }
   /* four stops: 0 the ride through the campus, 1 one post, 2 many shares, 3 the wall that turns green */
@@ -115,20 +134,22 @@
     for (var i = 0; i < N; i++) place(i, p, t, mxp, myp);
     order.sort(function (a, b) { return L[a][2] - L[b][2]; });
     var n = 0, bx = 1 / (TAN * asp), by = 1 / TAN, P = [];
+    if (dom) { cv.style.background = "rgb(" + bg.map(function (v) { return Math.round(v * 255); }).join(",") + ")"; }
     if (g2) { g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalAlpha = 1; g2.fillStyle = "rgb(" + bg.map(function (v) { return Math.round(v * 255); }).join(",") + ")"; g2.fillRect(0, 0, W, H); }
     for (var k = 0; k < N; k++) {
-      var o = L[order[k]]; if (o[6] < .01 || o[5] < .01 || o[2] > -.4) continue;
+      var o = L[order[k]]; if (o[6] < .01 || o[5] < .01 || o[2] > -.4) { if (dom) dom[order[k]].e.style.visibility = "hidden"; continue; }
       var cy = Math.cos(o[3]), sy = Math.sin(o[3]), cx = Math.cos(o[4]), sx = Math.sin(o[4]), soft = 1.6 * -o[2] * TAN / (o[5] * H / 2);
       for (var j = 0; j < 4; j++) {
         var u = j % 2, v = j >> 1, lx = (u - .5) * 1.6 * o[5], ly = (.5 - v) * o[5], y1 = ly * cx, z1 = ly * sx, q = (n * 4 + j) * S;
-        if (g2) { var pz = Math.max(.3, -(o[2] - lx * sy + z1 * cy)); P[j * 2] = W / 2 * (1 + (o[0] + lx * cy + z1 * sy) * bx / pz); P[j * 2 + 1] = H / 2 * (1 - (o[1] + y1) * by / pz); continue; }
+        if (g2 || dom) { var pz = Math.max(.3, -(o[2] - lx * sy + z1 * cy)); P[j * 2] = W / 2 * (1 + (o[0] + lx * cy + z1 * sy) * bx / pz); P[j * 2 + 1] = H / 2 * (1 - (o[1] + y1) * by / pz); continue; }
         data[q] = o[0] + lx * cy + z1 * sy; data[q + 1] = o[1] + y1; data[q + 2] = o[2] - lx * sy + z1 * cy;
         data[q + 3] = u; data[q + 4] = v; data[q + 5] = o[7]; data[q + 6] = o[8]; data[q + 7] = o[6]; data[q + 8] = soft;
       }
+      if (dom) card(order[k], o, k, P);
       if (g2) flat(o, P[0], P[1], P[2], P[3], P[4], P[5]);
       n++;
     }
-    if (g2) return;
+    if (g2 || dom) return;
     gl.clearColor(bg[0], bg[1], bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(U.s, bx, by); gl.uniform3fv(U.bg, bg); gl.uniform1f(U.far, 38);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_SHORT, 0);
@@ -152,7 +173,7 @@
     var t0 = performance.now(); draw(cur, clock); ms += (performance.now() - t0 - ms) * .1; words(cur); wake();
   }
   function wake() { if (!run && !frozen) run = requestAnimationFrame(frame); }
-  window.WORLD = {how: function () { return g2 ? (pick === "soft" ? "soft" : "2d") : gl ? "webgl" : ""; }, ms: function () { return Math.round(ms * 10) / 10; }, at: function (p, t) { frozen = 1; size(); mxp = myp = 0; draw(p, t || 3); words(p); }, wake: wake};
+  window.WORLD = {how: function () { return dom ? "dom" : g2 ? (pick === "soft" ? "soft" : "2d") : gl ? "webgl" : ""; }, ms: function () { return Math.round(ms * 10) / 10; }, at: function (p, t) { frozen = 1; size(); mxp = myp = 0; draw(p, t || 3); words(p); }, wake: wake};
   if (!calm && window.matchMedia && matchMedia("(hover: hover)").matches) window.addEventListener("pointermove", function (e) { tx = -(e.clientX / innerWidth - .5) * 2; ty = (e.clientY / innerHeight - .5) * 2; }, {passive: true});
   if (window.IntersectionObserver) new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting !== false; if (seen) { last = performance.now(); wake(); } }).observe(ride);
   document.addEventListener("visibilitychange", wake); window.addEventListener("resize", wake); window.addEventListener("pageshow", wake); window.addEventListener("scroll", wake, {passive: true});
@@ -160,12 +181,13 @@
   /** Some graphics drivers accept everything and draw nothing. Look at the first picture; if it is empty, use the plain way. */
   function empty() {
     var px = new Uint8Array(W * 4), first = null;
-    for (var k = 1; k < 8; k++) { gl.readPixels(0, Math.floor(H * k / 8), W, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); for (var i = 0; i < px.length; i += 28) { var v = px[i] + px[i + 1] * 2 + px[i + 2] * 3; if (first === null) first = v; else if (Math.abs(v - first) > 24) return false; } }
+    for (var k = 1; k < 8; k++) { if (gl) gl.readPixels(0, Math.floor(H * k / 8), W, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); else px = g2.getImageData(0, Math.floor(H * k / 8), W, 1).data; for (var i = 0; i < px.length; i += 28) { var v = px[i] + px[i + 1] * 2 + px[i + 2] * 3; if (first === null) first = v; else if (Math.abs(v - first) > 24) return false; } }
     return true;
   }
   function begin() {
     live(true); ready = true; cur = want(); last = performance.now(); size(); draw(cur, clock);
     if (gl) { var bad = true; try { bad = gl.getError() !== 0 || empty(); } catch (e) {} if (bad) { if (!start2D()) { ready = false; live(false); return; } size(); draw(cur, clock); } }
+    if (g2 && pick === "soft") { var none = true; try { none = empty(); } catch (e) {} if (none) { startDOM(); size(); draw(cur, clock); } }
     words(cur); wake();
   }
   var btn = document.createElement("button"); btn.type = "button"; btn.className = "motion";
