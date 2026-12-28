@@ -1,0 +1,22 @@
+{
+ "grid": 17.7,
+ "grid_screen": 57.7,
+ "top-gl": 79.1,
+ "top-gl_screen": 61.2,
+ "scroll-gl": 41.2,
+ "scroll-gl_screen": 61.2,
+ "how-gl": "2d 0.2 ms a frame",
+ "fps-gl": 31,
+ "top-2d": 79.1,
+ "top-2d_screen": 61.2,
+ "scroll-2d": 41.1,
+ "scroll-2d_screen": 61.2,
+ "how-2d": "2d 0.1 ms a frame",
+ "fps-2d": 31,
+ "top-soft": 79.1,
+ "top-soft_screen": 61.2,
+ "scroll-soft": 41.2,
+ "scroll-soft_screen": 61.2,
+ "how-soft": "soft 0.2 ms a frame",
+ "fps-soft": 29
+}
