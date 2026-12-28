@@ -6,7 +6,11 @@
   if (!ride || !cv) return;
   var calm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);   // gentle: slow drift, nothing follows the mouse
   var stopped = false; try { stopped = localStorage.getItem("jnn_motion") === "stop"; } catch (e) {}
-  var gl = null, g2 = null;
+  var gl = null, g2 = null, ua = navigator.userAgent;
+  /* Safari on a Mac can run WebGL without an error and still show nothing on the screen (seen on macOS 15, Safari 27), and the page cannot notice it.
+     So there the plain 2D way is used, kept in normal memory. ?draw=gl, 2d or soft in the address picks a way by hand, for testing. */
+  var macSafari = /Macintosh/.test(ua) && /Version\/[\d.]+.* Safari\//.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg/.test(ua) && !(navigator.maxTouchPoints > 1);
+  var pick = (/[?&]draw=(gl|2d|soft)/.exec(location.search) || [])[1] || (macSafari ? "soft" : "gl"), ms = 0;
   var N = 150, VS = "attribute vec3 p;attribute vec2 u;attribute vec4 d;uniform vec2 s;varying vec2 v;varying vec4 k;varying float z;void main(){v=u;k=d;z=-p.z;gl_Position=vec4(p.x*s.x,p.y*s.y,-p.z*.2-1.,-p.z);}",
     FS = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;varying vec4 k;varying float z;uniform sampler2D t;uniform vec3 bg;uniform float far;" +
       "float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,r=b-a;return length(q-r*clamp(dot(q,r)/dot(r,r),0.,1.));}" +
@@ -18,6 +22,7 @@
   function sh(ty, src) { var x = gl.createShader(ty); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }
   var S = 9, data = new Float32Array(N * 4 * S), U = {};
   function startGL() {
+    if (pick !== "gl") return false;
     try { gl = cv.getContext("webgl", {alpha: false, antialias: true}) || cv.getContext("experimental-webgl"); } catch (e) {}
     if (!gl) return false;
     try {
@@ -43,8 +48,8 @@
     x.beginPath(); x.moveTo(q, 0); x.arcTo(w, 0, w, h, q); x.arcTo(w, h, 0, h, q); x.arcTo(0, h, 0, 0, q); x.arcTo(0, 0, w, 0, q); x.closePath(); x.clip(); paint(x, w, h); return c;
   }
   function start2D() {
-    gl = null; cap = 1.25; W = H = 0;
-    var n = cv.cloneNode(false); cv.parentNode.replaceChild(n, cv); cv = n; g2 = cv.getContext("2d"); if (!g2) return false;
+    gl = null; cap = pick === "soft" ? 1 : 1.25; W = H = 0;
+    var n = cv.cloneNode(false); cv.parentNode.replaceChild(n, cv); cv = n; g2 = pick === "soft" ? cv.getContext("2d", {alpha: false, willReadFrequently: true}) : cv.getContext("2d"); if (!g2) return false;
     if (tiles) return true;
     var iw = im.naturalWidth / 3, ih = im.naturalHeight / 3; tiles = [];
     for (var i = 0; i < 11; i++) (function (i) {
@@ -144,10 +149,10 @@
     var dt = Math.min(.1, (now - last) / 1000 || .016); last = now;
     if (dt > .042) { if (++slow > 40 && cap > 1) { cap = cap > 1.25 ? 1.25 : 1; slow = 0; } } else if (slow) slow--;
     clock += dt * (calm ? .35 : 1); var w = want(); cur += (w - cur) * (1 - Math.exp(-dt * 7)); mxp += (tx - mxp) * .05; myp += (ty - myp) * .05;
-    draw(cur, clock); words(cur); wake();
+    var t0 = performance.now(); draw(cur, clock); ms += (performance.now() - t0 - ms) * .1; words(cur); wake();
   }
   function wake() { if (!run && !frozen) run = requestAnimationFrame(frame); }
-  window.WORLD = {how: function () { return g2 ? "2d" : gl ? "webgl" : ""; }, at: function (p, t) { frozen = 1; size(); mxp = myp = 0; draw(p, t || 3); words(p); }, wake: wake};
+  window.WORLD = {how: function () { return g2 ? (pick === "soft" ? "soft" : "2d") : gl ? "webgl" : ""; }, ms: function () { return Math.round(ms * 10) / 10; }, at: function (p, t) { frozen = 1; size(); mxp = myp = 0; draw(p, t || 3); words(p); }, wake: wake};
   if (!calm && window.matchMedia && matchMedia("(hover: hover)").matches) window.addEventListener("pointermove", function (e) { tx = -(e.clientX / innerWidth - .5) * 2; ty = (e.clientY / innerHeight - .5) * 2; }, {passive: true});
   if (window.IntersectionObserver) new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting !== false; if (seen) { last = performance.now(); wake(); } }).observe(ride);
   document.addEventListener("visibilitychange", wake); window.addEventListener("resize", wake); window.addEventListener("pageshow", wake); window.addEventListener("scroll", wake, {passive: true});

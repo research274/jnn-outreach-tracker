@@ -243,7 +243,7 @@ const ICON = {home:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.500 6 1 1 1.8
 function addFile(f) { return new Promise(ok => { if (addFile[f]) return ok(); addFile[f] = 1; const x = document.createElement("script"); x.src = f; x.onload = ok; x.onerror = ok; document.body.appendChild(x); }); }
 let frontOn = 0;
 function front() { if (window.WORLD) WORLD.wake(); if (frontOn) return; frontOn = 1;
-  const go = () => setTimeout(() => { if ($("#landing").hidden) { frontOn = 0; return; } addFile("world.js?v=25"); bits(() => { if (!$("#landing").hidden) RB.front(); }); }, 250);
+  const go = () => setTimeout(() => { if ($("#landing").hidden) { frontOn = 0; return; } addFile("world.js?v=26"); bits(() => { if (!$("#landing").hidden) RB.front(); }); }, 250);
   go(); }   // not tied to the load event: a slow logo or Google file must not hold the motion back
 function bits(f) { if (!(window.CSS && CSS.supports && CSS.supports("color", "color-mix(in srgb, red 50%, blue)"))) return; addFile("rb.js?v=25").then(() => { if (window.RB) try { f(); } catch (e) {} }); }
 /** Big numbers roll from the last value that this screen showed. */
