@@ -29,7 +29,33 @@ def moved(a, b):
     d = ImageChops.difference(a, b).convert("L").resize((200, 200)); h = d.histogram()
     return round(100 * sum(h[12:]) / sum(h), 1)
 
+def full(im):
+    """How much of the picture is not one flat colour."""
+    g = im.convert("L").resize((300, 300)); h = g.histogram(); return round(100 - 100 * max(h) / sum(h), 1)
+
+def controls(kind):
+    """Which part makes a picture blank, if any."""
+    out = {}; ios = kind.startswith("ios"); d = opts("safari" if not ios else kind)
+    def take(n):
+        out[n] = full(shot(d, "%s-c-%s" % (kind, n)))
+        f = "out/%s-c-%s-screen.png" % (kind, n)
+        if os.system("screencapture -x %s" % f if not ios else "xcrun simctl io booted screenshot %s >/dev/null 2>&1" % f) == 0 and os.path.exists(f):
+            im = Image.open(f).convert("RGB"); out[n + "_screen"] = full(im); im.thumbnail((1000, 1000)); im.save(f.replace("png", "jpg"), quality=75); os.remove(f)
+    try:
+        if not ios: d.set_window_size(1280, 860)
+        base = URL.split("?")[0]
+        for n, u in (("example", "https://example.com/"), ("privacy", base + "privacy.html"), ("site", URL)):
+            d.get(u); time.sleep(8); take(n)
+        for n, js in (("motion-stopped", "document.querySelector('.motion').click()"), ("motion-again", "document.querySelector('.motion').click()"), ("no-canvas", "document.querySelector('#world').remove()"), ("no-ride", "document.querySelector('#ride').style.display='none'"), ("no-font", "[].forEach.call(document.querySelectorAll('link[rel=stylesheet]'),function(x){x.remove()})"), ("no-css", "[].forEach.call(document.querySelectorAll('style'),function(x){x.remove()})")):
+            try: d.execute_script(js); time.sleep(3); take(n)
+            except Exception as e: out[n] = str(e)[:120]
+    except Exception as e: out["error"] = str(e)[:300]
+    try: d.quit()
+    except Exception: pass
+    json.dump(out, open("out/%s-controls.json" % kind, "w"), indent=1); print(json.dumps(out), flush=True)
+
 for kind in sys.argv[1:]:
+    if kind.endswith("+"): controls(kind[:-1]); continue
     res = {"browser": kind}
     try:
         d = None
@@ -40,7 +66,7 @@ for kind in sys.argv[1:]:
         if not kind.startswith("ios"): d.set_window_size(1280, 860)
         d.set_script_timeout(20); d.get(URL); time.sleep(9)
         res.update(d.execute_script(STATE)); res["version"] = d.capabilities.get("browserVersion")
-        a = shot(d, kind + "-1-top"); time.sleep(2); b = shot(d, kind + "-2-two-seconds-later"); res["moved_by_itself_%"] = moved(a, b)
+        a = shot(d, kind + "-1-top"); time.sleep(2); b = shot(d, kind + "-2-two-seconds-later"); res["moved_by_itself_%"] = moved(a, b); res["not_blank_%"] = full(a)
         res["frames_per_second"] = d.execute_async_script("var cb=arguments[0],n=0,t=performance.now();(function f(){n++;performance.now()-t>2000?cb(Math.round(n/2)):requestAnimationFrame(f)})()")
         for i, k in enumerate((1.5, 2.9, 4.9)):
             d.execute_script("window.scrollTo(0,innerHeight*%s)" % k); time.sleep(3); c = shot(d, "%s-%d-scroll" % (kind, i + 3)); res["changed_after_scroll_%d_%%" % (i + 1)] = moved(b, c); b = c
