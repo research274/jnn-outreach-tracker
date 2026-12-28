@@ -1,0 +1,18 @@
+{
+ "browser": "safari",
+ "reduce": true,
+ "ride": "ride live",
+ "motion": "Stop motion",
+ "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+ "size": "1280x808",
+ "wide": 0,
+ "how": "webgl",
+ "page": true,
+ "version": "27.2",
+ "moved_by_itself_%": 0.0,
+ "frames_per_second": 61,
+ "changed_after_scroll_1_%": 0.3,
+ "changed_after_scroll_2_%": 0.3,
+ "changed_after_scroll_3_%": 0.3,
+ "code_form_opens": true
+}
