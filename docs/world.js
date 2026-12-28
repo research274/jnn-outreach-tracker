@@ -1,15 +1,14 @@
 /* The campus ride on the front page: real J.N.N photos standing in 3D space, moved by the scroll.
-   Plain WebGL, no library. index.html works fully without this file. */
+   Two ways of drawing, no library: WebGL, and a plain 2D canvas wherever WebGL is missing, blocked or broken.
+   index.html works fully without this file. */
 (function () {
   var ride = document.getElementById("ride"), cv = document.getElementById("world");
   if (!ride || !cv) return;
-  var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches, save = navigator.connection && navigator.connection.saveData;
-  if (still || save) return;
-  var gl = null;
-  try { gl = cv.getContext("webgl", {alpha: false, antialias: true, powerPreference: "low-power"}) || cv.getContext("experimental-webgl"); } catch (e) {}
-  if (!gl) return;
+  var calm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);   // gentle: slow drift, nothing follows the mouse
+  var stopped = false; try { stopped = localStorage.getItem("jnn_motion") === "stop"; } catch (e) {}
+  var gl = null, g2 = null;
   var N = 150, VS = "attribute vec3 p;attribute vec2 u;attribute vec4 d;uniform vec2 s;varying vec2 v;varying vec4 k;varying float z;void main(){v=u;k=d;z=-p.z;gl_Position=vec4(p.x*s.x,p.y*s.y,-p.z*.2-1.,-p.z);}",
-    FS = "precision mediump float;varying vec2 v;varying vec4 k;varying float z;uniform sampler2D t;uniform vec3 bg;uniform float far;" +
+    FS = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;varying vec4 k;varying float z;uniform sampler2D t;uniform vec3 bg;uniform float far;" +
       "float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,r=b-a;return length(q-r*clamp(dot(q,r)/dot(r,r),0.,1.));}" +
       "void main(){vec2 a=vec2(1.6,1.),q=abs((v-.5)*a)-(a*.5-.07);float e=length(max(q,0.))+min(max(q.x,q.y),0.)-.07;float w=k.w;float al=1.-smoothstep(-w,w*.4,e);if(al<.01)discard;" +
       "float c=floor(k.x+.5);vec2 o=vec2(mod(c,3.),floor(c/3.));vec3 im=texture2D(t,(o+clamp(v,.004,.996))/3.).rgb;" +
@@ -17,16 +16,53 @@
       "vec3 done=mix(vec3(.09,.47,.30),vec3(1.),1.-smoothstep(.035,.035+w,tick));vec3 open=vec3(.70,.08,.18);" +
       "vec3 col=k.y>=0.?mix(im,done,k.y):mix(im,open,-k.y);float f=clamp((z-6.)/far,0.,1.);gl_FragColor=vec4(mix(col,bg,f*f*.94),al*k.z);}";
   function sh(ty, src) { var x = gl.createShader(ty); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }
-  var pr = gl.createProgram();
-  try { gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error("link"); } catch (e) { console.warn(e.message); return; }
-  gl.useProgram(pr);
-  var S = 9, data = new Float32Array(N * 4 * S), buf = gl.createBuffer(), ib = gl.createBuffer(), idx = new Uint16Array(N * 6);
-  for (var i = 0; i < N; i++) idx.set([0, 1, 2, 2, 1, 3].map(function (n) { return n + i * 4; }), i * 6);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
-  [["p", 3, 0], ["u", 2, 3], ["d", 4, 5]].forEach(function (a) { var l = gl.getAttribLocation(pr, a[0]); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, a[1], gl.FLOAT, false, S * 4, a[2] * 4); });
-  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-  var U = {}; ["s", "bg", "far"].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+  var S = 9, data = new Float32Array(N * 4 * S), U = {};
+  function startGL() {
+    try { gl = cv.getContext("webgl", {alpha: false, antialias: true}) || cv.getContext("experimental-webgl"); } catch (e) {}
+    if (!gl) return false;
+    try {
+      var pr = gl.createProgram();
+      gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error("link");
+      gl.useProgram(pr);
+      var idx = new Uint16Array(N * 6); for (var i = 0; i < N; i++) for (var j = 0; j < 6; j++) idx[i * 6 + j] = [0, 1, 2, 2, 1, 3][j] + i * 4;
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+      [["p", 3, 0], ["u", 2, 3], ["d", 4, 5]].forEach(function (a) { var l = gl.getAttribLocation(pr, a[0]); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, a[1], gl.FLOAT, false, S * 4, a[2] * 4); });
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      ["s", "bg", "far"].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      cv.addEventListener("webglcontextlost", function () { if (gl) { start2D(); wake(); } });
+      return true;
+    } catch (e) { gl = null; return false; }
+  }
+  /* The plain way: every photo is prepared once with round corners, then moved, turned and scaled. */
+  var tiles = null;
+  function tile(w, h, paint) {
+    var c = document.createElement("canvas"), x = c.getContext("2d"), q = h * .07; c.width = w; c.height = h;
+    x.beginPath(); x.moveTo(q, 0); x.arcTo(w, 0, w, h, q); x.arcTo(w, h, 0, h, q); x.arcTo(0, h, 0, 0, q); x.arcTo(0, 0, w, 0, q); x.closePath(); x.clip(); paint(x, w, h); return c;
+  }
+  function start2D() {
+    gl = null; cap = 1.25; W = H = 0;
+    var n = cv.cloneNode(false); cv.parentNode.replaceChild(n, cv); cv = n; g2 = cv.getContext("2d"); if (!g2) return false;
+    if (tiles) return true;
+    var iw = im.naturalWidth / 3, ih = im.naturalHeight / 3; tiles = [];
+    for (var i = 0; i < 11; i++) (function (i) {
+      var paint = function (x, w, h) {
+        if (i < 9) return x.drawImage(im, i % 3 * iw + 1, Math.floor(i / 3) * ih + 1, iw - 2, ih - 2, 0, 0, w, h);
+        x.fillStyle = i === 9 ? "#17784D" : "#B3142E"; x.fillRect(0, 0, w, h);
+        if (i === 9) { x.strokeStyle = "#fff"; x.lineWidth = h * .075; x.lineCap = "round"; x.beginPath(); x.moveTo(w / 2 - h * .17, h * .49); x.lineTo(w / 2 - h * .04, h * .63); x.lineTo(w / 2 + h * .2, h * .36); x.stroke(); }
+      };
+      tiles.push([tile(512, 320, paint), tile(160, 100, paint)]);
+    })(i);
+    return true;
+  }
+  function flat(o, x0, y0, x1, y1, x2, y2, bg) {
+    var f = cl((-o[2] - 6) / 38), al = o[6] * (1 - f * f * .94), big = Math.abs(x1 - x0) > 170 ? 0 : 1, turn = Math.abs(o[8]);
+    function put(t, a) { if (a < .01) return; g2.globalAlpha = a; g2.setTransform((x1 - x0) / t.width, (y1 - y0) / t.width, (x2 - x0) / t.height, (y2 - y0) / t.height, x0, y0); g2.drawImage(t, 0, 0); }
+    if (turn < .99) put(tiles[o[7]][big], al);
+    if (turn > .01) put(tiles[o[8] > 0 ? 9 : 10][big], al * turn);
+  }
 
   function rnd(n) { var x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); }
   function cl(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
@@ -37,7 +73,7 @@
   function size() {
     var w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return false;
     dpr = Math.min(window.devicePixelRatio || 1, cap); W = Math.round(w * dpr); H = Math.round(h * dpr);
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; gl.viewport(0, 0, W, H); }
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; if (gl) gl.viewport(0, 0, W, H); }
     asp = w / h; phone = asp < .9; return true;
   }
   /* four stops: 0 the ride through the campus, 1 one post, 2 many shares, 3 the wall that turns green */
@@ -73,19 +109,23 @@
     var g = io((p - 2.42) / .3), bg = [mx(A[0], B[0], g), mx(A[1], B[1], g), mx(A[2], B[2], g)];
     for (var i = 0; i < N; i++) place(i, p, t, mxp, myp);
     order.sort(function (a, b) { return L[a][2] - L[b][2]; });
-    var n = 0;
+    var n = 0, bx = 1 / (TAN * asp), by = 1 / TAN, P = [];
+    if (g2) { g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalAlpha = 1; g2.fillStyle = "rgb(" + bg.map(function (v) { return Math.round(v * 255); }).join(",") + ")"; g2.fillRect(0, 0, W, H); }
     for (var k = 0; k < N; k++) {
       var o = L[order[k]]; if (o[6] < .01 || o[5] < .01 || o[2] > -.4) continue;
       var cy = Math.cos(o[3]), sy = Math.sin(o[3]), cx = Math.cos(o[4]), sx = Math.sin(o[4]), soft = 1.6 * -o[2] * TAN / (o[5] * H / 2);
       for (var j = 0; j < 4; j++) {
         var u = j % 2, v = j >> 1, lx = (u - .5) * 1.6 * o[5], ly = (.5 - v) * o[5], y1 = ly * cx, z1 = ly * sx, q = (n * 4 + j) * S;
+        if (g2) { var pz = Math.max(.3, -(o[2] - lx * sy + z1 * cy)); P[j * 2] = W / 2 * (1 + (o[0] + lx * cy + z1 * sy) * bx / pz); P[j * 2 + 1] = H / 2 * (1 - (o[1] + y1) * by / pz); continue; }
         data[q] = o[0] + lx * cy + z1 * sy; data[q + 1] = o[1] + y1; data[q + 2] = o[2] - lx * sy + z1 * cy;
         data[q + 3] = u; data[q + 4] = v; data[q + 5] = o[7]; data[q + 6] = o[8]; data[q + 7] = o[6]; data[q + 8] = soft;
       }
+      if (g2) flat(o, P[0], P[1], P[2], P[3], P[4], P[5]);
       n++;
     }
+    if (g2) return;
     gl.clearColor(bg[0], bg[1], bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform2f(U.s, 1 / (TAN * asp), 1 / TAN); gl.uniform3fv(U.bg, bg); gl.uniform1f(U.far, 38);
+    gl.uniform2f(U.s, bx, by); gl.uniform3fv(U.bg, bg); gl.uniform1f(U.far, 38);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_SHORT, 0);
   }
   /* where the scroll stands: each stop is reached when its words are in the middle of the screen */
@@ -100,22 +140,32 @@
   }
   var run = 0, last = 0, clock = 0, slow = 0, seen = true, ready = false, frozen = null;
   function frame(now) {
-    run = 0; if (!ready || !seen || document.hidden || !ride.offsetParent || !size()) return;
+    run = 0; if (!ready || stopped || !seen || document.hidden || !ride.offsetParent || !size()) return;
     var dt = Math.min(.1, (now - last) / 1000 || .016); last = now;
     if (dt > .042) { if (++slow > 40 && cap > 1) { cap = cap > 1.25 ? 1.25 : 1; slow = 0; } } else if (slow) slow--;
-    clock += dt; var w = want(); cur += (w - cur) * (1 - Math.exp(-dt * 7)); mxp += (tx - mxp) * .05; myp += (ty - myp) * .05;
+    clock += dt * (calm ? .35 : 1); var w = want(); cur += (w - cur) * (1 - Math.exp(-dt * 7)); mxp += (tx - mxp) * .05; myp += (ty - myp) * .05;
     draw(cur, clock); words(cur); wake();
   }
   function wake() { if (!run && !frozen) run = requestAnimationFrame(frame); }
-  window.WORLD = {at: function (p, t) { frozen = 1; size(); mxp = myp = 0; draw(p, t || 3); words(p); }, wake: wake};
-  if (window.matchMedia && matchMedia("(hover: hover)").matches) window.addEventListener("pointermove", function (e) { tx = -(e.clientX / innerWidth - .5) * 2; ty = (e.clientY / innerHeight - .5) * 2; }, {passive: true});
-  if (window.IntersectionObserver) new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting; if (seen) { last = performance.now(); wake(); } }).observe(cv);
-  document.addEventListener("visibilitychange", wake); window.addEventListener("resize", wake); window.addEventListener("scroll", wake, {passive: true});
-  cv.addEventListener("webglcontextlost", function (e) { e.preventDefault(); ready = false; ride.classList.remove("live"); says.forEach(function (x) { x.style.opacity = ""; x.style.transform = ""; }); });
-  var im = new Image(); im.onload = function () {
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    ready = true; ride.classList.add("live"); cur = want(); last = performance.now(); wake();
-  };
+  window.WORLD = {how: function () { return g2 ? "2d" : gl ? "webgl" : ""; }, at: function (p, t) { frozen = 1; size(); mxp = myp = 0; draw(p, t || 3); words(p); }, wake: wake};
+  if (!calm && window.matchMedia && matchMedia("(hover: hover)").matches) window.addEventListener("pointermove", function (e) { tx = -(e.clientX / innerWidth - .5) * 2; ty = (e.clientY / innerHeight - .5) * 2; }, {passive: true});
+  if (window.IntersectionObserver) new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting !== false; if (seen) { last = performance.now(); wake(); } }).observe(ride);
+  document.addEventListener("visibilitychange", wake); window.addEventListener("resize", wake); window.addEventListener("pageshow", wake); window.addEventListener("scroll", wake, {passive: true});
+  function live(on) { ride.classList[on ? "add" : "remove"]("live"); if (!on) says.forEach(function (x) { x.style.opacity = ""; x.style.transform = ""; }); }
+  /** Some graphics drivers accept everything and draw nothing. Look at the first picture; if it is empty, use the plain way. */
+  function empty() {
+    var px = new Uint8Array(W * 4), first = null;
+    for (var k = 1; k < 8; k++) { gl.readPixels(0, Math.floor(H * k / 8), W, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); for (var i = 0; i < px.length; i += 28) { var v = px[i] + px[i + 1] * 2 + px[i + 2] * 3; if (first === null) first = v; else if (Math.abs(v - first) > 24) return false; } }
+    return true;
+  }
+  function begin() {
+    live(true); ready = true; cur = want(); last = performance.now(); size(); draw(cur, clock);
+    if (gl) { var bad = true; try { bad = gl.getError() !== 0 || empty(); } catch (e) {} if (bad) { if (!start2D()) { ready = false; live(false); return; } size(); draw(cur, clock); } }
+    words(cur); wake();
+  }
+  var btn = document.createElement("button"); btn.type = "button"; btn.className = "motion";
+  function label() { btn.textContent = stopped ? "Play motion" : "Stop motion"; }
+  btn.onclick = function () { stopped = !stopped; try { localStorage.setItem("jnn_motion", stopped ? "stop" : "play"); } catch (e) {} label(); if (stopped) live(false); else if (ready) { live(true); last = performance.now(); wake(); } else begin(); };
+  var im = new Image(); im.onload = function () { if (!startGL() && !start2D()) return; label(); (ride.querySelector(".hero") || ride).appendChild(btn); if (!stopped) begin(); };
   im.src = Math.min(innerWidth, innerHeight) < 600 ? "img/campus-s.jpg" : "img/campus.jpg";
 })();

@@ -36,6 +36,7 @@ h1,h2,h3,h4{line-height:1.15;text-wrap:balance}
 .ctl:hover,select.role:hover{border-color:#8A93A5}.ctl:focus,select.role:focus{outline:0;border-color:#2C6BED;box-shadow:0 0 0 3px rgba(44,107,237,.2)}.ctl::placeholder{color:#5F687A;opacity:1}
 textarea.ctl{width:100%;min-height:110px;resize:vertical;line-height:1.5}
 /* front page: the ride */
+.motion{position:absolute;left:28px;bottom:20px;min-height:44px;padding:0 16px;border:1px solid rgba(255,255,255,.55);border-radius:12px;background:rgba(90,6,22,.72);color:#fff;font:600 15px/1 inherit;font-family:inherit;cursor:pointer;z-index:2}.motion:hover{background:#5A0616}
 .mast{background:#fff}.mast .wrap{max-width:1440px;display:flex;align-items:center;gap:28px;min-height:84px;padding-top:12px;padding-bottom:12px}.mast .logos{display:flex;gap:30px;align-items:center;margin-left:auto}.mast .logos img{height:52px;max-width:230px;object-fit:contain}
 .ride{position:relative;background:var(--red-d);color:#fff}
 .world-in{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none}#world{display:none;position:-webkit-sticky;position:sticky;top:0;width:100%;height:100vh}.ride.live #world{display:block}
@@ -115,6 +116,7 @@ footer{color:var(--muted);font-size:14.5px;padding:32px 0;text-align:center}
 @media (max-width:900px){.kpis:not(.three) .kpi:last-child:nth-child(odd){grid-column:1/-1}.cr{grid-template-columns:1fr;gap:20px}.grid3{grid-template-columns:1fr 1fr}.kpis{grid-template-columns:repeat(2,1fr)}.top .user .nm,.top .user .rl{display:none}.roles{grid-template-columns:1fr}
   .mast .wrap{flex-direction:column;align-items:flex-start;gap:10px}.mast .logos{margin:0;width:100%;justify-content:space-between}
   .hero .wrap{grid-template-columns:minmax(0,1fr);gap:28px;min-height:0;align-items:start;padding-top:34px;padding-bottom:64px}.hero h1{max-width:12ch}
+  .motion{left:20px;bottom:16px}.hero .wrap{padding-bottom:84px}
   .ride.live .hero{background:linear-gradient(180deg,rgba(122,11,32,.66) 0,rgba(122,11,32,.6) 45%,rgba(122,11,32,0) 75%)}
   .ride.live .beat .wrap{align-items:flex-end;padding-bottom:9vh}.beat p{font-size:18px}.section{padding:60px 0}}
 @media (max-width:700px){.cr{grid-template-columns:minmax(0,1fr)!important}.share{flex-wrap:wrap}.share .ctl{flex:1 1 100%}.proof .btn.send{width:100%}.grid3{grid-template-columns:minmax(0,1fr)!important}.feeds,.reg .two{grid-template-columns:1fr}.user{gap:6px}.user img{display:none}select.role{max-width:150px}}
@@ -241,9 +243,9 @@ const ICON = {home:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.500 6 1 1 1.8
 function addFile(f) { return new Promise(ok => { if (addFile[f]) return ok(); addFile[f] = 1; const x = document.createElement("script"); x.src = f; x.onload = ok; x.onerror = ok; document.body.appendChild(x); }); }
 let frontOn = 0;
 function front() { if (window.WORLD) WORLD.wake(); if (frontOn) return; frontOn = 1;
-  const go = () => setTimeout(() => { if ($("#landing").hidden) { frontOn = 0; return; } addFile("world.js?v=24"); bits(() => { if (!$("#landing").hidden) RB.front(); }); }, 250);
-  if (document.readyState === "complete") go(); else window.addEventListener("load", go); }
-function bits(f) { if (!(window.CSS && CSS.supports && CSS.supports("color", "color-mix(in srgb, red 50%, blue)"))) return; addFile("rb.js?v=24").then(() => { if (window.RB) try { f(); } catch (e) {} }); }
+  const go = () => setTimeout(() => { if ($("#landing").hidden) { frontOn = 0; return; } addFile("world.js?v=25"); bits(() => { if (!$("#landing").hidden) RB.front(); }); }, 250);
+  go(); }   // not tied to the load event: a slow logo or Google file must not hold the motion back
+function bits(f) { if (!(window.CSS && CSS.supports && CSS.supports("color", "color-mix(in srgb, red 50%, blue)"))) return; addFile("rb.js?v=25").then(() => { if (window.RB) try { f(); } catch (e) {} }); }
 /** Big numbers roll from the last value that this screen showed. */
 const KP = {};
 function rollNumbers() { document.querySelectorAll("#view .kpi").forEach(k => { const b = k.querySelector("b"), l = k.querySelector("span").textContent, m = /^(\d+)(%?)$/.exec(b.textContent); if (!m || b.dataset.r) return; b.dataset.r = 1; const was = KP[l] || 0, to = Number(m[1]); KP[l] = to; if (was !== to) bits(() => { if (b.isConnected) RB.count(b, was, to, m[2]); }); }); }
@@ -1069,7 +1071,11 @@ document.querySelectorAll("[data-role]").forEach(b => b.onclick = () => { AS = b
 </script>
 <script>
 // old-style code on purpose: it must run where the page itself cannot
-if (!window.JNN_OK) { var e = document.getElementById("signinErr"); if (e) e.innerHTML = "This browser is too old for this website. Please update it, or open this page in Chrome, Safari, Edge or Firefox."; }
+if (!window.JNN_OK) {
+  var ie = !!document.documentMode, here = "https://research274.github.io/jnn-outreach-tracker/";
+  if (ie) document.body.innerHTML = '<div style="max-width:560px;margin:60px auto;padding:32px;background:#fff;border:1px solid #DCE0E8;font-family:Segoe UI,Arial,sans-serif;font-size:17px;line-height:1.6;color:#191C24"><h1 style="font-size:28px;color:#B0132B;margin:0 0 14px">J.N.N Outreach</h1><p>Internet Explorer cannot open this website. Microsoft has stopped it, and Google sign-in does not work in it.</p><p>Microsoft Edge is already on most Windows computers. Click the button to open the website there.</p><p><a href="microsoft-edge:' + here + '" style="display:inline-block;padding:14px 22px;background:#B0132B;color:#fff;text-decoration:none;font-weight:bold">Open in Microsoft Edge</a></p><p>Or type this address in Chrome or Firefox:<br><b>' + here + '</b></p></div>';
+  else { var e = document.getElementById("signinErr"); if (e) e.innerHTML = "This browser is too old for this website. Please update it, or open this page in Chrome, Safari, Edge or Firefox."; }
+}
 </script>
 <noscript>Please turn on JavaScript in your browser to use this website.</noscript>
 </body>
