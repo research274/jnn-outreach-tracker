@@ -1,0 +1,42 @@
+name: Check the website in real browsers
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/browser-check.yml", "tools/browsers.py"]
+permissions:
+  contents: write
+concurrency: browser-check
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-latest, name: mac, list: "safari chrome firefox edge"}
+          - {os: macos-latest, name: iphone, list: "ios-iphone ios-ipad"}
+          - {os: windows-latest, name: windows, list: "chrome edge firefox"}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install selenium pillow
+      - if: runner.os == 'macOS'
+        run: sudo safaridriver --enable
+      - if: matrix.name == 'iphone'
+        run: |
+          xcrun simctl list devices available | tee sim.txt | head -40
+          for kind in "iPhone" "iPad"; do id=$(grep "$kind" sim.txt | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $id || true; xcrun simctl bootstatus $id -b || true; done
+      - run: python tools/browsers.py ${{ matrix.list }}
+      - name: Keep the pictures and results in the branch "browser-check"
+        shell: bash
+        if: always()
+        run: |
+          git config user.name "browser-check"; git config user.email "actions@users.noreply.github.com"
+          mkdir -p /tmp/keep && cp -r out /tmp/keep/ || true
+          for i in 1 2 3 4 5 6; do
+            git fetch origin browser-check && git checkout -f -B browser-check origin/browser-check || { git checkout -f --orphan browser-check; git rm -rfq .; }
+            mkdir -p ${{ matrix.name }} && cp /tmp/keep/out/* ${{ matrix.name }}/ && git add ${{ matrix.name }} && git commit -qm "Check on ${{ matrix.name }}"
+            git push origin browser-check && break; sleep $((RANDOM % 12 + 4))
+          done
