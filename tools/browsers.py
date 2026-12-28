@@ -2,7 +2,7 @@
 import sys, time, json, os, io
 from selenium import webdriver
 from PIL import Image, ImageChops
-URL = "https://research274.github.io/jnn-outreach-tracker/?v=25"
+URL = "https://research274.github.io/jnn-outreach-tracker/?v=26"
 os.makedirs("out", exist_ok=True)
 
 def opts(kind):
@@ -16,7 +16,7 @@ def opts(kind):
     if kind == "edge": return webdriver.Edge()
     if kind == "firefox": return webdriver.Firefox()
 
-STATE = """var r=document.querySelector('#ride');return {ride:r&&r.className,how:window.WORLD&&WORLD.how(),page:!!window.JNN_OK,
+STATE = """var r=document.querySelector('#ride');return {ride:r&&r.className,how:window.WORLD&&WORLD.how(),ms:window.WORLD&&WORLD.ms(),page:!!window.JNN_OK,
  reduce:matchMedia('(prefers-reduced-motion: reduce)').matches,wide:document.documentElement.scrollWidth-document.documentElement.clientWidth,
  size:innerWidth+'x'+innerHeight,motion:(document.querySelector('.motion')||{}).textContent,ua:navigator.userAgent}"""
 
@@ -33,22 +33,27 @@ def full(im):
     """How much of the picture is not one flat colour."""
     g = im.convert("L").resize((300, 300)); h = g.histogram(); return round(100 - 100 * max(h) / sum(h), 1)
 
+GRID = """document.body.innerHTML='<style>body{margin:0;background:#fff}td{width:300px;height:190px;font:16px Arial;vertical-align:top}canvas,.x{display:block;width:280px;height:150px}</style><table><tr id=a></tr><tr id=b></tr></table>';
+var V=[['gl',function(c){return c.getContext('webgl')}],['gl opaque',function(c){return c.getContext('webgl',{alpha:false})}],['gl keep',function(c){return c.getContext('webgl',{preserveDrawingBuffer:true})}],['gl low',function(c){return c.getContext('webgl',{powerPreference:'low-power',antialias:false})}],
+['2d',function(c){return c.getContext('2d')}],['2d opaque',function(c){return c.getContext('2d',{alpha:false})}],['2d soft',function(c){return c.getContext('2d',{willReadFrequently:true})}],['css',null]];
+var run=[];V.forEach(function(v,i){var t=document.createElement('td');t.innerHTML=v[0];document.getElementById(i<4?'a':'b').appendChild(t);var c=document.createElement(v[1]?'canvas':'div');t.appendChild(c);
+if(!v[1]){c.className='x';c.style.background='green';run.push(function(n){c.style.transform='rotate('+(n%20)+'deg)'});return}
+c.width=280;c.height=150;var g=v[1](c);run.push(function(n){if(g.clearColor){g.clearColor(0,.5+.3*Math.sin(n/9),0,1);g.clear(g.COLOR_BUFFER_BIT)}else{g.fillStyle='rgb(0,'+Math.round(128+76*Math.sin(n/9))+',0)';g.fillRect(0,0,280,150)}})});
+var n=0;(function f(){n++;run.forEach(function(r){r(n)});requestAnimationFrame(f)})()"""
+
 def controls(kind):
-    """Which part makes a picture blank, if any."""
-    out = {}; ios = kind.startswith("ios"); d = opts("safari" if not ios else kind)
+    """The ways of drawing, side by side, as the browser and as the screen itself show them."""
+    out = {}; d = opts("safari")
     def take(n):
-        out[n] = full(shot(d, "%s-c-%s" % (kind, n)))
-        f = "out/%s-c-%s-screen.png" % (kind, n)
-        if os.system("screencapture -x %s" % f if not ios else "xcrun simctl io booted screenshot %s >/dev/null 2>&1" % f) == 0 and os.path.exists(f):
+        out[n] = full(shot(d, "%s-c-%s" % (kind, n))); f = "out/%s-c-%s-screen.png" % (kind, n)
+        if os.system("screencapture -x " + f) == 0 and os.path.exists(f):
             im = Image.open(f).convert("RGB"); out[n + "_screen"] = full(im); im.thumbnail((1000, 1000)); im.save(f.replace("png", "jpg"), quality=75); os.remove(f)
     try:
-        if not ios: d.set_window_size(1280, 860)
-        base = URL.split("?")[0]
-        for n, u in (("example", "https://example.com/"), ("privacy", base + "privacy.html"), ("site", URL)):
-            d.get(u); time.sleep(8); take(n)
-        for n, js in (("motion-stopped", "document.querySelector('.motion').click()"), ("motion-again", "document.querySelector('.motion').click()"), ("no-canvas", "document.querySelector('#world').remove()"), ("no-ride", "document.querySelector('#ride').style.display='none'"), ("no-font", "[].forEach.call(document.querySelectorAll('link[rel=stylesheet]'),function(x){x.remove()})"), ("no-css", "[].forEach.call(document.querySelectorAll('style'),function(x){x.remove()})")):
-            try: d.execute_script(js); time.sleep(3); take(n)
-            except Exception as e: out[n] = str(e)[:120]
+        d.set_window_size(1280, 860); d.get(URL.split("?")[0] + "privacy.html"); time.sleep(3); d.execute_script(GRID); time.sleep(3); take("grid")
+        for w in ("gl", "2d", "soft"):
+            d.get(URL + "&draw=" + w); time.sleep(9); take("top-" + w); d.execute_script("scrollTo(0,innerHeight*2.7)"); time.sleep(3); take("scroll-" + w)
+            out["how-" + w] = d.execute_script("return WORLD.how()+' '+WORLD.ms()+' ms a frame'")
+            out["fps-" + w] = d.execute_async_script("var cb=arguments[0],n=0,t=performance.now();(function f(){n++;performance.now()-t>2000?cb(Math.round(n/2)):requestAnimationFrame(f)})()")
     except Exception as e: out["error"] = str(e)[:300]
     try: d.quit()
     except Exception: pass
