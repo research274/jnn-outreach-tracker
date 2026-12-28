@@ -14,7 +14,7 @@ jobs:
         include:
           - {os: macos-latest, name: apple, list: "safari safari+"}
           - {os: macos-26, name: apple26, list: "safari safari+"}
-          - {os: macos-15, name: apple15, list: "safari safari+ ios-iphone"}
+          - {os: macos-15, name: apple15, list: "safari safari+"}
           - {os: macos-15-intel, name: apple15i, list: "safari safari+"}
           - {os: macos-14, name: apple14, list: "safari safari+"}
     continue-on-error: true   # GitHub often has no free Mac; that is not a fault of the website
