@@ -1,0 +1,18 @@
+{
+ "browser": "chrome",
+ "how": "webgl",
+ "motion": "Stop motion",
+ "page": true,
+ "reduce": true,
+ "ride": "ride live",
+ "size": "1028x637",
+ "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+ "wide": 0,
+ "version": "159.0.8154.59",
+ "moved_by_itself_%": 25.3,
+ "frames_per_second": 65,
+ "changed_after_scroll_1_%": 82.7,
+ "changed_after_scroll_2_%": 39.6,
+ "changed_after_scroll_3_%": 99.1,
+ "code_form_opens": true
+}

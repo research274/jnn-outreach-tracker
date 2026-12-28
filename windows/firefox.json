@@ -1,0 +1,18 @@
+{
+ "browser": "firefox",
+ "how": "webgl",
+ "motion": "Stop motion",
+ "page": true,
+ "reduce": true,
+ "ride": "ride live",
+ "size": "1264x767",
+ "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0",
+ "wide": 0,
+ "version": "162.0",
+ "moved_by_itself_%": 31.6,
+ "frames_per_second": 63,
+ "changed_after_scroll_1_%": 80.1,
+ "changed_after_scroll_2_%": 38.5,
+ "changed_after_scroll_3_%": 99.8,
+ "code_form_opens": true
+}
