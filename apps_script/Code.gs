@@ -493,12 +493,12 @@ function checkPostReading() {
   ['https://www.instagram.com/p/DhWxd1kOFfV/', 'https://www.instagram.com/reel/DhVR0j8ubYs/', 'https://www.instagram.com/p/DhKrKeFgBrA/', 'https://www.youtube.com/watch?v=R6mTWrPBKyc', 'https://www.linkedin.com/posts/dr-j-n-swaminathan-120b1847_jnn-christmas-share-7542490491116998656-FVpe/'].forEach(u => { const x = readPost_(u); console.log(u + ' | from ' + x.from + ' | ours ' + x.ours + ' | files ' + x.files.map(f => f.kind + ':' + UrlFetchApp.fetch(f.url, { muteHttpExceptions: true, headers: { Range: 'bytes=0-99' } }).getResponseCode()).join(',') + ' | ' + x.caption.slice(0, 80).replace(/\n/g, ' ')); });
 }
 
-/** The newest posts on the colleges' public Instagram pages. The post's own number tells when it was made. A post shown on both pages is for all colleges. */
+/** The newest posts on the colleges' public Instagram pages. Only whole posts: the single photos inside a post have numbers of their own and are left out. The post's own number tells when it was made. A post shown on both pages is for all colleges. */
 function newInstagram_(since) {
   const by = {}; let seen = 0;
   PAGES.forEach(p => {
     const t = page_(p.instagram + 'embed/').replace(/\\+"/g, '"');
-    [...new Set([...t.matchAll(/"shortcode":"([\w-]{8,20})"/g)].map(m => m[1]))].forEach(c => {
+    [...new Set([...t.matchAll(/"shortcode_media":\{[^{}]*?"shortcode":"([\w-]{8,20})"/g)].map(m => m[1]))].forEach(c => {
       seen++;
       let n = BigInt(0); for (const ch of c.slice(0, 11)) n = n * BigInt(64) + BigInt('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.indexOf(ch));
       const ms = Number(n >> BigInt(23)) + 1314220021721, date = Utilities.formatDate(new Date(ms), TZ, 'yyyy-MM-dd');
@@ -554,12 +554,7 @@ function checkNewPosts() {
   newInstagram_(day_(-15)).forEach(x => console.log(x.date + ' | ' + x.institution + ' | ' + x.url + ' | ' + (have[postKey_(x.url)] ? 'already a task' : x.date >= day_(-2) ? 'WILL BECOME A TASK' : 'older')));
   console.log(title_(readPost_('https://www.instagram.com/p/DhKrKeFgBrA/').caption));
 }
-/** On a day with no post found by 10 am, faculty still get one task per college: share the newest Instagram post. */
-function fallback_() {
-  const today = todays_(), day = day_(0);
-  appendRows_('creatives', PAGES.filter(p => !today.some(c => !c.institution || c.institution === 'ALL' || c.institution === p.institution)).map(p => ({
-    creative_id: 'day' + day.slice(5).replace('-', '') + '-' + p.institution.toLowerCase(), date: day, title: 'Share the newest post on our Instagram page', asset_url: p.instagram, linkedin_post_url: '', institution: p.institution, platform: 'instagram', added: day })));
-}
+
 function tellNew_(tasks) {
   if (!tasks.length || !emailsOn_() || props.getProperty('DIGEST_DAY') !== day_(0)) return 0;
   const hour = Number(Utilities.formatDate(new Date(), TZ, 'H'));
@@ -1225,7 +1220,7 @@ function jobFeed() {
   if (!working_()) return;
   const day = day_(0);
   if (props.getProperty('DIGEST_DAY') === day) return;            // never twice a day
-  jobSync(); fallback_();
+  jobSync();                                                       // a task only for a real new post: on a day without one there is no task and no email
   props.setProperty('DIGEST_DAY', day);
   if (!emailsOn_()) return;
   const c = todays_();
