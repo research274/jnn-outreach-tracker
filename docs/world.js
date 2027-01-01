@@ -24,7 +24,7 @@
   var S = 9, data = new Float32Array(N * 4 * S), U = {};
   function startGL() {
     if (pick !== "gl") return false;
-    try { gl = cv.getContext("webgl", {alpha: false, antialias: true}) || cv.getContext("experimental-webgl"); } catch (e) {}
+    try { gl = cv.getContext("webgl", {alpha: false, antialias: false, powerPreference: "low-power"}) || cv.getContext("experimental-webgl"); } catch (e) {}
     if (!gl) return false;
     try {
       var pr = gl.createProgram();
@@ -93,7 +93,7 @@
   function io(x) { x = cl(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
   function out(x) { x = cl(x); return 1 - Math.pow(1 - x, 4); }
   function mx(a, b, t) { return a + (b - a) * t; }
-  var W = 0, H = 0, asp = 1, phone = false, dpr = 1, cap = 1.75, TAN = Math.tan(20 * Math.PI / 180);
+  var W = 0, H = 0, asp = 1, phone = false, dpr = 1, cap = 1.25, TAN = Math.tan(20 * Math.PI / 180);
   function size() {
     var w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return false;
     dpr = Math.min(window.devicePixelRatio || 1, cap); W = Math.round(w * dpr); H = Math.round(h * dpr);
@@ -166,12 +166,20 @@
   }
   var run = 0, last = 0, clock = 0, slow = 0, seen = true, ready = false, frozen = null;
   function frame(now) {
-    run = 0; if (!ready || stopped || !seen || document.hidden || !ride.offsetParent || !size()) return;
+    run = 0; if (ready && now - last < 29 && now >= last) return wake();        // 30 pictures a second are enough, and leave the computer free
+    if (away || performance.now() - used > 4e4) return;
+    if (!ready || stopped || !seen || document.hidden || !ride.offsetParent || !size()) return;
     var dt = Math.min(.1, (now - last) / 1000 || .016); last = now;
-    if (dt > .042) { if (++slow > 40 && cap > 1) { cap = cap > 1.25 ? 1.25 : 1; slow = 0; } } else if (slow) slow--;
+    if (dt > .05) { if (++slow > 12 && cap > .65) { cap = cap > 1 ? 1 : cap > .8 ? .8 : .65; slow = 0; } } else if (slow) slow--;
     clock += dt * (calm ? .35 : 1); var w = want(); cur += (w - cur) * (1 - Math.exp(-dt * 7)); mxp += (tx - mxp) * .05; myp += (ty - myp) * .05;
     var t0 = performance.now(); draw(cur, clock); ms += (performance.now() - t0 - ms) * .1; words(cur); wake();
   }
+  /* Rests while another window is in front (the Google sign-in window needs the computer then), while somebody types, and after 40 seconds without any movement. */
+  var away = false, used = performance.now();
+  function back() { var was = performance.now() - used > 4e4; used = performance.now(); if (was && !away) { last = used; wake(); } }
+  window.addEventListener("blur", function () { away = true; }); window.addEventListener("focus", function () { away = false; used = last = performance.now(); wake(); });
+  document.addEventListener("focusin", function (e) { if (/INPUT/.test(e.target.tagName)) away = true; }); document.addEventListener("focusout", function (e) { if (/INPUT/.test(e.target.tagName)) { away = false; last = performance.now(); wake(); } });
+  ["pointermove", "pointerdown", "scroll", "touchstart", "keydown"].forEach(function (n) { window.addEventListener(n, back, {passive: true}); });
   function wake() { if (!run && !frozen) run = requestAnimationFrame(frame); }
   window.WORLD = {how: function () { return dom ? "dom" : g2 ? (pick === "soft" ? "soft" : "2d") : gl ? "webgl" : ""; }, ms: function () { return Math.round(ms * 10) / 10; }, at: function (p, t) { frozen = 1; size(); mxp = myp = 0; draw(p, t || 3); words(p); }, wake: wake};
   if (!calm && window.matchMedia && matchMedia("(hover: hover)").matches) window.addEventListener("pointermove", function (e) { tx = -(e.clientX / innerWidth - .5) * 2; ty = (e.clientY / innerHeight - .5) * 2; }, {passive: true});
