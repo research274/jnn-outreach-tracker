@@ -73,10 +73,12 @@ const ROLE_LABEL = { admin: 'Administrator', principal: 'Principal', hod: 'HoD',
 /* ------------------------------------------------------------------ entry points */
 
 function doGet(e) {
+  FAST = false; STORE = null; RAW = {};
   const p = e.parameter || {};
   try {
     if (p.action === 'click') return recordClick_(p);
     if (p.action === 'read') { auth_(p.token); return json_({ rows: readTab_(p.tab) }); }
+    if (p.action === 'feed') FAST = true;
     if (p.action === 'feed') return json_({ pages: pages_(), items: feed_() });   // public: only the colleges' own public posts
     if (p.action === 'config') return json_({ clientId: props.getProperty('GOOGLE_CLIENT_ID') || CLIENT_ID, institutions: INSTITUTIONS });
     return json_({ error: 'unknown action' });
@@ -86,17 +88,20 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  FAST = false; STORE = null; RAW = {};
   try {
     const body = JSON.parse(e.postData.contents);
     if (body.action === 'append') { auth_(body.token); appendRows_(body.tab, body.rows || []); return json_({ ok: true }); }
     if (/^code_/.test(body.op || '')) return json_(mailSignIn_(body));
     const id = identity_(body.idToken);
-    if (body.op === 'me' || body.op === 'register') {
+    FAST = QUICK_OPS.indexOf(body.op) >= 0;
+    if (body.op === 'me' || body.op === 'open' || body.op === 'register') {
       const known = whoIs_(id, true);
       if (body.op === 'register') { if (known) throw new Error('You are already registered.'); return json_(register_(id, body)); }
       if (!known) return json_({ me: null, institutions: INSTITUTIONS, email: id.email, name: id.name, registration: lastRegistration_(id.email), depts: deptList_() });
     }
-    const me = whoIs_(id);
+    const quick = FAST; FAST = body.op !== 'register';                 // who the person is may come from the fast memory
+    const me = whoIs_(id); FAST = quick;
     const op = Object.prototype.hasOwnProperty.call(OPS, body.op) ? OPS[body.op] : null;
     if (!op) throw new Error('unknown request');
     return json_(op(me, body));
@@ -360,6 +365,7 @@ function newCode_(dept, used, inst) {
 function setCells_(tab, row, values) {
   const sh = sheet_(tab), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
   Object.keys(values).forEach(k => { const c = head.indexOf(k); if (c >= 0) sh.getRange(row, c + 1).setValue(safe_(values[k])); });
+  touched_(tab);
 }
 let LOCKED = false;
 function locked_(fn) {
@@ -367,7 +373,7 @@ function locked_(fn) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) throw new Error('busy, please try again in a moment');
   LOCKED = true;
-  try { return fn(); } finally { LOCKED = false; SpreadsheetApp.flush(); lock.releaseLock(); }
+  try { return fn(); } finally { SpreadsheetApp.flush(); LOCKED = false; const t = Object.keys(TOUCHED); TOUCHED = {}; t.forEach(touched_); lock.releaseLock(); }
 }
 
 /* ------------------------------------------------------------------ college pages feed */
@@ -547,6 +553,7 @@ function jobSync() {
   const made = locked_(() => makeTasks_(items));
   made.forEach(c => { if (c.platform !== 'linkedin') keepFiles_(c, files[postKey_(c.asset_url)] || []); });
   tellNew_(made);
+  warm_();
 }
 /** Run this from the editor to see what the automatic check finds. It makes no task and sends nothing. */
 function checkNewPosts() {
@@ -749,6 +756,11 @@ const OPS = {
   email_test: (me) => { requireAdmin_(me); const m = digest_({ name: me.name, email: me.email, code: '' }, feedNew_(), todays_()); send_(me.email, '[TEST] ' + m.subject, m.html); return { ok: true }; },
 
   me: (me) => ({ me: me, institutions: INSTITUTIONS }),
+  /** Sign-in in one step: who the person is, together with the first screen. */
+  open: (me) => {
+    const as = ['admin', 'principal', 'hod', 'faculty'].find(k => me.roles.some(r => r.role === k));
+    return { me: me, institutions: INSTITUTIONS, as: as, view: as === 'faculty' ? OPS.faculty_home(me) : OPS.dashboard(me, { as: as }) };
+  },
 
   /** Faculty home: recent creatives with this person's progress, share link and proof form. */
   faculty_home: (me) => {
@@ -918,6 +930,15 @@ const OPS = {
     return { ok: true };
   },
 
+  /** One Status screenshot, so that the administrator sees it on the website without opening Google Drive. */
+  proof_photo: (me, b) => {
+    requireAdmin_(me);
+    const p = readTab_('proofs').find(x => x._row === Number(b.row) && String(x.timestamp) === String(b.ts)), id = p && p.type === 'wa_status' && (String(p.value).match(/\/d\/([\w-]{20,})/) || [])[1];
+    if (!id) throw new Error('this photo is not available');
+    const f = DriveApp.getFileById(id).getBlob();
+    return { mime: /^image\/(png|jpeg|webp)$/.test(f.getContentType()) ? f.getContentType() : 'image/jpeg', data: Utilities.base64Encode(f.getBytes()) };
+  },
+
   /** Admin confirms or rejects a submitted proof. */
   verify_proof: (me, b) => {
     requireAdmin_(me);
@@ -933,6 +954,7 @@ const OPS = {
     if (['submitted', 'flagged'].indexOf(p.status) < 0 && !undo) throw new Error('already checked by someone else, please refresh');
     sh.getRange(row, head.indexOf('status') + 1).setValue(status);
     if (head.indexOf('checked_by') >= 0) sh.getRange(row, head.indexOf('checked_by') + 1).setValue(me.email);
+    touched_('proofs');
     return { ok: true };
   },
 
@@ -1028,7 +1050,7 @@ const OPS = {
     const rows = readTab_('users');
     const old = rows.find(u => String(u.email).toLowerCase() === email && String(u.role).toLowerCase() === role);
     const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
-    if (old) sh.getRange(old._row, 1, 1, head.length).setValues([head.map(h => rec[h] === undefined ? '' : safe_(rec[h]))]);
+    if (old) { sh.getRange(old._row, 1, 1, head.length).setValues([head.map(h => rec[h] === undefined ? '' : safe_(rec[h]))]); touched_('users'); }
     else appendRows_('users', [rec]);
     return { ok: true };
   }
@@ -1181,8 +1203,44 @@ function sheet_(tab) {
   return sh;
 }
 
+/* Quick reading. Opening the sheet takes 0.2 to 0.5 seconds for every tab, so its tabs are also kept in Google's fast memory.
+   Only requests that just show something read from there (FAST). Everything that writes, and every timer, reads the sheet itself.
+   Each tab has a version mark that changes with every write, so an old copy is never shown after a change by the website.
+   Changes typed into the sheet are noticed by onEdit; other outside changes within 15 minutes, when jobSync fills the memory again. */
+const QUICK_TABS = ['users', 'faculty', 'creatives', 'proofs', 'clicks', 'shares', 'leave', 'status', 'actions', 'media', 'registrations', 'posts', 'li_checks'];
+const QUICK_OPS = ['me', 'open', 'faculty_home', 'dashboard', 'activity', 'feed', 'media', 'share_counts', 'submit_proof', 'proof_photo'];
+let FAST = false, STORE = null, RAW = {};
+function newMark_() { return Utilities.getUuid().slice(0, 8); }
+function touched_(tab) { delete RAW[tab]; if (STORE) delete STORE['T_' + tab]; if (LOCKED) { TOUCHED[tab] = 1; return; } SpreadsheetApp.flush(); CacheService.getScriptCache().put('V_' + tab, newMark_(), 21600); STORE = null; }
+let TOUCHED = {};
+function keep_(tab, mark, values) {
+  let t = JSON.stringify(values);
+  if (t.length > 30000) t = 'z' + Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(t)).getBytes());
+  if (t.length < 95000) CacheService.getScriptCache().put('T_' + tab, mark + '|' + t, 1800);      // a very long tab is simply read from the sheet
+}
+function values_(tab) {
+  if (!FAST || LOCKED) return sheet_(tab).getDataRange().getDisplayValues();
+  if (RAW[tab]) return RAW[tab].slice();
+  let mark = '';
+  try {
+    if (!STORE) STORE = CacheService.getScriptCache().getAll(QUICK_TABS.reduce((a, t) => a.concat('T_' + t, 'V_' + t), []));
+    mark = STORE['V_' + tab] || ''; const t = STORE['T_' + tab] || '';
+    if (mark && t.slice(0, 9) === mark + '|') { const x = t.slice(9); RAW[tab] = JSON.parse(x[0] === 'z' ? Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(x.slice(1)), 'application/x-gzip')).getDataAsString() : x); return RAW[tab].slice(); }
+    if (!mark && QUICK_TABS.indexOf(tab) >= 0) { mark = newMark_(); CacheService.getScriptCache().put('V_' + tab, mark, 21600); STORE['V_' + tab] = mark; }
+  } catch (e) { mark = ''; }
+  const v = sheet_(tab).getDataRange().getDisplayValues();
+  RAW[tab] = v; if (mark) try { keep_(tab, mark, v); } catch (e) { /* only slower */ }
+  return v.slice();
+}
+/** Reads all tabs once and keeps them ready, so that the first person after a quiet time does not wait. */
+function warm_() {
+  const c = CacheService.getScriptCache();
+  QUICK_TABS.forEach(t => { try { const m = newMark_(); c.put('V_' + t, m, 21600); keep_(t, m, sheet_(t).getDataRange().getDisplayValues()); } catch (e) { /* only slower */ } });
+}
+/** Google calls this when somebody types into the sheet by hand. */
+function onEdit(e) { try { CacheService.getScriptCache().put('V_' + e.range.getSheet().getName(), newMark_(), 21600); } catch (x) { /* noticed later */ } }
 function readTab_(tab) {
-  const values = sheet_(tab).getDataRange().getDisplayValues();
+  const values = values_(tab);
   const head = values.shift() || [];
   return values.map((r, n) => {
     const o = {}; head.forEach((h, i) => { if (h) o[h] = r[i]; });
@@ -1204,6 +1262,7 @@ function addRows_(tab, rows) {
   const data = rows.map(o => head.map(h => (o[h] === undefined ? '' : safe_(o[h]))));
   if (sh.getMaxRows() - sh.getLastRow() < data.length) sh.insertRowsAfter(sh.getMaxRows(), data.length + 500);
   sh.getRange(sh.getLastRow() + 1, 1, data.length, head.length).setValues(data);
+  touched_(tab);
 }
 
 /** Text typed by people must never run as a sheet formula. */
