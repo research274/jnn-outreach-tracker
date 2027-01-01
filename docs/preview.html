@@ -300,7 +300,7 @@ async function initSignIn() {
   if (!cfg.clientId) { $("#gbtn").hidden = true; $("#mWhy").textContent = navigator.onLine === false ? "You seem to be offline." : ""; return; }
   let n = 0; const ready = () => {
     if (!(window.google && google.accounts)) { if (++n < 60) return setTimeout(ready, n < 20 ? 100 : 250); $("#gbtn").hidden = true; $("#mWhy").textContent = "The Google button does not work in this browser, so sign in with a code."; return $("#mOpen").click(); }
-    try { google.accounts.id.initialize({client_id: cfg.clientId, callback: onCred, ux_mode: "popup", auto_select: false, itp_support: true});
+    try { google.accounts.id.initialize({client_id: cfg.clientId, callback: onCred, ux_mode: "popup", auto_select: false, itp_support: true, hd: "*"});
       google.accounts.id.renderButton($("#gbtn"), {theme:"outline", size:"large", text:"signin_with", shape:"pill", width: Math.min(300, $("#gbtn").clientWidth || 300)}); } catch (e) { $("#gbtn").hidden = true; }
   };
   // pages opened inside WhatsApp, LinkedIn and similar apps, and some phone makers' browsers: Google refuses or the window cannot open
